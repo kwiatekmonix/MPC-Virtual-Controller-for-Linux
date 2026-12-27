@@ -352,7 +352,7 @@ public:
         memcpy(ring + (size_t)pos * NIN, blk, (size_t)first * NIN * sizeof(int16_t));
         if (first < frames)
             memcpy(ring, blk + (size_t)first * NIN, (size_t)(frames - first) * NIN * sizeof(int16_t));
-        __atomic_store_n(&tap->writePos, wp + frames, __ATOMIC_RELEASE);
+        __atomic_store_n(&tap->writePos, (wp + frames) % (uint32_t)RINGFRAMES, __ATOMIC_RELEASE);
         blocks.fetch_add(1, std::memory_order_relaxed);
     }
 
@@ -714,7 +714,7 @@ class MpcUsbAsio : public IASIO {
 
     void threadMain() {
         using namespace std::chrono;
-        const auto blockDur = microseconds((long long)((double)bsize * 1000000.0 / (double)INRATE));
+        const auto blockDur = nanoseconds((long long)((double)bsize * 1000000000.0 / (double)INRATE));
         const auto starveLimit = microseconds(250000);
         // Direct C++ capture produces a 128-frame block every 2.9 ms; ~186 ms cushion
         // absorbs WASAPI scheduling jitter while keeping DAW latency low.
@@ -739,7 +739,7 @@ class MpcUsbAsio : public IASIO {
                     }
                     if (now - lastData > starveLimit) break;
                 } else {
-                    auto rem = duration_cast<microseconds>(nextWall - now);
+                    auto rem = nextWall - now;
                     if (rem > microseconds(1200))
                         std::this_thread::sleep_for(rem - microseconds(1000));
                     else
