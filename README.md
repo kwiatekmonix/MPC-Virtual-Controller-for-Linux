@@ -1,5 +1,41 @@
 # MPC Virtual Controller
 
+## Linux
+
+This repository is an unofficial Linux port of [leirrhea/mpc-virtual-controller](https://github.com/leirrhea/mpc-virtual-controller). It is not affiliated with or endorsed by Akai Professional / inMusic. It has been tested on **one setup only**: a first-generation MPC Live with the MPC One+ panel, on Ubuntu (Wayland). The rest of this README describes the original Windows app.
+
+**Works:** the MPC screen and touch, hardware buttons, Q-Links, pads with their lights, MPC audio on the computer, recording the MPC screen to MP4.
+
+**Windows only:** sending computer audio to the MPC inputs, ASIO, USB audio, the SSH engine tap, and the full-panel OBS view.
+
+### On the MPC
+
+1. SSH access with a **key** (`ssh root@<mpc-address>` must work without a password).
+2. [mpc-addin-remote](https://github.com/jacob-sabella/mpc-addin-remote) 1.5.0 or newer, listening on `127.0.0.1` (it has no login).
+3. The button profile. Back up an existing one first, then copy `buttons.conf` from this repository:
+   ```bash
+   ssh root@<mpc-address> 'cd /data/mpc-addins/remote && [ ! -f buttons.conf ] || cp -p buttons.conf buttons.conf.bak'
+   scp buttons.conf root@<mpc-address>:/data/mpc-addins/remote/buttons.conf
+   ```
+4. For sound: Preferences > Enhancements: Enable Enhancements, Remote Screen and **Share Audio**.
+
+### On the computer (Debian / Ubuntu)
+
+```bash
+sudo apt install git python3-venv python3-tk openssh-client pulseaudio-utils ffmpeg
+git clone https://github.com/kwiatekmonix/MPC-Virtual-Controller-for-Linux.git
+cd MPC-Virtual-Controller-for-Linux
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt numpy
+./run_controller.sh --host <mpc-address> --screen akai   # with sound (asks for the Remote Screen password)
+./run_controller.sh --host <mpc-address>                 # without sound, lighter for the MPC
+.venv/bin/python linux_ui.py --install-menu-entry        # optional: add it to the application menu
+```
+
+The menu entry uses the address from the last start. The MPC keeps playing on its own outputs while the computer plays a copy. Remote Screen is not encrypted, so use a trusted network. A remembered password is stored as plain text in `config.json`, readable by your user only.
+
+## Windows (original)
+
 A Windows desktop remote for Akai MPC One / MPC One+ (and other MPC OS 3.x units
 using a compatible button profile): it embeds the MPC's live touchscreen, lets you
 click the hardware buttons and drag the Q-Link knobs / data dial, and mirrors pads
