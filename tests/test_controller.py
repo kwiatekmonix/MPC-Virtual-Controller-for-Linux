@@ -817,6 +817,7 @@ class DiscoveryAndAddinTests(unittest.TestCase):
             self.assertEqual(m.resolve_waveout_device("Out B"), 1)
             self.assertEqual(m.resolve_waveout_device("Missing device"), m.WAVE_MAPPER)
 
+    @mock.patch.object(m, "IS_LINUX", False)        # Windows behaviour
     def test_asio_devices_and_labels(self):
         devs = m.list_asio_devices()
         self.assertIsInstance(devs, list)
@@ -1624,6 +1625,7 @@ class AudioAndToolbarTests(unittest.TestCase):
         p._trim_backlog(q2, 2.7)                     # 405 ms < 560 ms budget: kept
         self.assertEqual(q2.qsize(), 150)
 
+    @mock.patch.object(m, "IS_LINUX", False)        # Windows behaviour
     def test_desktop_audio_player_delays_feed_by_configured_ms(self):
         class FakeStream:
             def __init__(self):
@@ -2048,6 +2050,7 @@ class DeviceToolbarTests(unittest.TestCase):
         save.assert_called_once()
         self.assertIn("Remote Screen", statuses[-1][0])
 
+    @mock.patch.object(m, "IS_LINUX", False)        # Windows behaviour
     def test_pick_audio_source_usb(self):
         app = DummyApp()
         usb, tap, link = object(), object(), object()

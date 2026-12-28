@@ -1,9 +1,12 @@
 import json
 import os
+import struct
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import linux_audio
 import linux_leds
 import mpc_virtual_controller as mvc
 
@@ -77,6 +80,26 @@ class PadHitTests(unittest.TestCase):
         for restore in timers:
             restore()
         self.assertEqual([e[0][1][0] for e in app.events], [(1, 0, 126, 0), (1, 0, 95, 0), (1, 0, 63, 0)])
+
+
+class AudioTests(unittest.TestCase):
+    def test_channels_become_stereo(self):
+        one = struct.pack("<2h", 1, 2)
+        four = struct.pack("<4h", 1, 2, 3, 4)
+        self.assertEqual(linux_audio.to_stereo(one, 1), struct.pack("<4h", 1, 1, 2, 2))
+        self.assertEqual(linux_audio.to_stereo(four, 4), struct.pack("<2h", 1, 2))
+
+    @unittest.skipUnless(mvc.IS_LINUX and os.environ.get("MVC_AUDIO_TEST"), "needs a sound server")
+    def test_plays_through_pacat_and_leaves_no_process(self):
+        stream = linux_audio.PulseStream()
+        record = b"LA" + bytes([2, 0]) + struct.pack("<HxxII", 441, 44100, 1) + bytes(441 * 4)
+        for _ in range(100):
+            stream.feed_record(record, threading.Event())
+        proc = stream.proc
+        self.assertIsNone(proc.poll())
+        self.assertEqual((stream.chunks, stream.error), (100, None))
+        stream.close()
+        self.assertIsNotNone(proc.poll())
 
 
 class SshOptionsTests(unittest.TestCase):

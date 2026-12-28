@@ -22,6 +22,7 @@ import hashlib
 import http.server
 import io
 import json
+import linux_audio
 import linux_leds
 import math
 import ipaddress
@@ -466,6 +467,8 @@ def load_config():
 def save_config(cfg):
     try:
         with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            if IS_LINUX:
+                os.chmod(CONFIG_PATH, 0o600)        # may hold the Remote Screen password
             json.dump(cfg, f, indent=1)
     except Exception:
         pass
@@ -1873,7 +1876,7 @@ def audio_device_label(value):
         return "ASIO " + value[5:]
     if value:
         return value
-    return "the Windows default output"
+    return "the system default output" if IS_LINUX else "the Windows default output"
 
 
 def linkaudio_helper_path():
@@ -4201,7 +4204,9 @@ class DesktopAudioPlayer:
 
     def _run(self, q, stop, device=""):
         device = device or ""
-        if device.startswith("asio:"):
+        if IS_LINUX:
+            stream = linux_audio.PulseStream(device)
+        elif device.startswith("asio:"):
             stream = _AsioStream(device[5:])
         else:
             stream = _WinWaveStream(device)
@@ -5538,6 +5543,8 @@ class App:
                 pass
         self.audio = self._pick_audio_source(self.audio_source_pref)
         self.desktop_audio_enabled = bool(_cfg.get("audio", True))
+        if IS_LINUX and self.rs_audio is None:
+            self.desktop_audio_enabled = False
         self.audio_device = str(_cfg.get("audio_device", "") or "")
         self.audio_delay_ms = clamp_audio_delay_ms(_cfg.get("audio_delay_ms", 0))
         self.screen_fast = bool(_cfg.get("screen_fast", False))
@@ -5746,6 +5753,10 @@ class App:
         tap = getattr(self, "tap_audio", None)
         rs_audio = getattr(self, "rs_audio", None)
         usb = getattr(self, "usb_audio", None)
+        if IS_LINUX and rs_audio is not None:       # the only source that works here; no tap probe
+            return rs_audio
+        if IS_LINUX and tap is not None:
+            return tap                              # silent placeholder, playback stays off
         if tap is None:
             return getattr(self, "audio", rs_audio or link)
         pref = (pref or "auto").lower()
@@ -13057,11 +13068,15 @@ class App:
 
         tk.Label(body, text="Output device", bg=CARD_BG, fg=FG,
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(10, 0))
-        default_label = "Windows default output"
+        default_label = linux_audio.DEFAULT_LABEL if IS_LINUX else "Windows default output"
+        sinks = linux_audio.list_sinks() if IS_LINUX else []
         devices = list_waveout_devices()
         asio_devices = [name for name, _clsid in list_asio_devices() if name != VIRTUAL_ASIO_NAME]
         device_labels = [default_label]
         label_to_device = {default_label: ""}
+        for name, description in sinks:
+            device_labels.append(description)
+            label_to_device[description] = name
         for d in devices:
             label = "waveOut: " + d
             if label not in label_to_device:
