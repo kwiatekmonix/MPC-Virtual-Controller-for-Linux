@@ -2,12 +2,15 @@ import json
 import os
 import struct
 import sys
+import tempfile
 import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import linux_audio
 import linux_leds
+import linux_ui
 import mpc_virtual_controller as mvc
 
 
@@ -100,6 +103,31 @@ class AudioTests(unittest.TestCase):
         self.assertEqual((stream.chunks, stream.error), (100, None))
         stream.close()
         self.assertIsNotNone(proc.poll())
+
+
+class DesktopTests(unittest.TestCase):
+    def test_menu_entry(self):
+        with tempfile.TemporaryDirectory() as data, mock.patch.dict(os.environ, {"XDG_DATA_HOME": data}):
+            with open(linux_ui.install_menu_entry("/opt/a b"), encoding="utf-8") as f:
+                text = f.read()
+        self.assertIn('Exec="/opt/a b/run_controller.sh" --screen akai', text)
+        self.assertIn('Exec="/opt/a b/run_controller.sh" --screen addin', text)
+
+    @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display")
+    def test_wheel_reaches_mousewheel_bindings(self):
+        root = mvc.tk.Tk()
+        try:
+            label, seen = mvc.tk.Label(root, text="x"), []
+            label.pack()
+            linux_ui.bind_wheel(root)
+            label.bind("<MouseWheel>", lambda e: seen.append(e.delta))
+            root.update()
+            label.event_generate("<Button-4>")
+            label.event_generate("<Button-5>")
+            root.update()
+            self.assertEqual(seen, [120, -120])
+        finally:
+            root.destroy()
 
 
 class SshOptionsTests(unittest.TestCase):

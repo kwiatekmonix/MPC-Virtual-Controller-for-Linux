@@ -24,6 +24,7 @@ import io
 import json
 import linux_audio
 import linux_leds
+import linux_ui
 import math
 import ipaddress
 import array
@@ -143,6 +144,9 @@ SSH_OPTS = [
 ]
 
 IS_LINUX = sys.platform.startswith("linux")   # native window frame and /leds instead of usbmon
+
+UI_FONT = linux_ui.UI_FONT if IS_LINUX else "Segoe UI"
+MONO_FONT = linux_ui.MONO_FONT if IS_LINUX else "Consolas"
 
 SSH_PROBE_OPTS = [
     "-o", "BatchMode=yes",
@@ -326,15 +330,21 @@ COLORBLIND_TRAIL_COLORS = {
 }
 
 
+def _user_dir(kind, name):
+    if IS_LINUX:
+        return linux_ui.user_dir(kind, name)
+    return os.path.join(os.path.expanduser("~"), name)
+
+
 def _file_places():
     """Quick places for the in-app file dialog: common folders then drive roots."""
     home = os.path.expanduser("~")
     out = []
     for label, path in (("Home", home),
-                        ("Desktop", os.path.join(home, "Desktop")),
-                        ("Documents", os.path.join(home, "Documents")),
-                        ("Downloads", os.path.join(home, "Downloads")),
-                        ("Videos", os.path.join(home, "Videos"))):
+                        ("Desktop", _user_dir("DESKTOP", "Desktop")),
+                        ("Documents", _user_dir("DOCUMENTS", "Documents")),
+                        ("Downloads", _user_dir("DOWNLOAD", "Downloads")),
+                        ("Videos", _user_dir("VIDEOS", "Videos"))):
         if os.path.isdir(path):
             out.append((label, path))
     for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
@@ -660,7 +670,7 @@ def _standalone_card(root, title, on_close=None):
     head.pack(fill=tk.X, side=tk.TOP)
     tk.Frame(outer, bg=CARD_EDGE, height=1).pack(fill=tk.X, side=tk.TOP)
     tk.Label(head, text=title, bg=TOOLBAR_BG, fg=FG,
-             font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT, padx=12, pady=7)
+             font=(UI_FONT, 10, "bold")).pack(side=tk.LEFT, padx=12, pady=7)
     content = tk.Frame(outer, bg=BG)
     content.pack(fill=tk.BOTH, expand=True)
     state = {"win": win, "closed": False, "result": None}
@@ -770,7 +780,7 @@ def standalone_message(root, title, message, error=False, confirm=False, yes="Ye
     var = tk.IntVar(master=win, value=0)
     state["var"] = var
     tk.Label(content, text=message, bg=BG, fg=(ERR if error else FG), justify=tk.LEFT,
-             wraplength=480, font=("Segoe UI", 9)).pack(anchor="w", padx=16, pady=(12, 10))
+             wraplength=480, font=(UI_FONT, 9)).pack(anchor="w", padx=16, pady=(12, 10))
     foot = tk.Frame(content, bg=BG)
     foot.pack(fill=tk.X, padx=16, pady=(0, 12))
     if confirm:
@@ -799,7 +809,7 @@ def standalone_ask_string(root, title, prompt, show=None):
     var = tk.IntVar(master=win, value=0)
     state["var"] = var
     tk.Label(content, text=prompt, bg=BG, fg=FG, justify=tk.LEFT, wraplength=480,
-             font=("Segoe UI", 9)).pack(anchor="w", padx=16, pady=(12, 8))
+             font=(UI_FONT, 9)).pack(anchor="w", padx=16, pady=(12, 8))
     svar = tk.StringVar(master=win, value="")
     ent = _ui_entry(content, svar, width=40)
     if show:
@@ -888,12 +898,12 @@ def ask_host(root, current=""):
     head = tk.Frame(dlg, bg=BG)
     head.pack(fill=tk.X, padx=20, pady=(18, 12))
     tk.Label(head, text="GET STARTED", bg=BG, fg=ACCENT,
-             font=("Segoe UI", 8, "bold")).pack(anchor="w")
+             font=(UI_FONT, 8, "bold")).pack(anchor="w")
     tk.Label(head, text="Connect to your MPC", bg=BG, fg=FG,
-             font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(1, 0))
+             font=(UI_FONT, 15, "bold")).pack(anchor="w", pady=(1, 0))
     tk.Label(head, text="Find an MPC on your network or type its address.\n"
                         "The PC must be able to reach the MPC over SSH (see README).",
-             bg=BG, fg=DIM, justify="left", font=("Segoe UI", 9)).pack(anchor="w", pady=(3, 0))
+             bg=BG, fg=DIM, justify="left", font=(UI_FONT, 9)).pack(anchor="w", pady=(3, 0))
 
     var = tk.StringVar(value=current)
     result = {"host": None, "found": []}
@@ -904,9 +914,9 @@ def ask_host(root, current=""):
     card, body = _ui_card(dlg, "Network scan", {"fill": "x", "padx": 20, "pady": (0, 10)})
     status_var = tk.StringVar(value="Looking for MPCs on your network...")
     tk.Label(body, textvariable=status_var, bg=CARD_BG, fg=ACCENT,
-             font=("Segoe UI", 8), justify="left", wraplength=450).pack(anchor="w", pady=(0, 6))
+             font=(UI_FONT, 8), justify="left", wraplength=450).pack(anchor="w", pady=(0, 6))
     lb = tk.Listbox(body, height=4, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                    selectforeground="#ffffff", relief=tk.FLAT, font=("Consolas", 9),
+                    selectforeground="#ffffff", relief=tk.FLAT, font=(MONO_FONT, 9),
                     highlightthickness=1, highlightbackground=FIELD_EDGE,
                     activestyle="none", bd=0)
     lb.pack(fill=tk.X, pady=(0, 8))
@@ -917,11 +927,11 @@ def ask_host(root, current=""):
     # ---- Address card
     card, body = _ui_card(dlg, "MPC address", {"fill": "x", "padx": 20, "pady": (0, 10)})
     tk.Label(body, text="IP address or hostname", bg=CARD_BG, fg=FG,
-             font=("Segoe UI", 9)).pack(anchor="w")
+             font=(UI_FONT, 9)).pack(anchor="w")
     ent = _ui_entry(body, var, width=32)
     ent.pack(fill=tk.X, pady=(6, 4), ipady=5)
     tk.Label(body, text="Saved in config.json next to the application.",
-             bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w")
+             bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w")
 
     def pick(event=None):
         sel = lb.curselection()
@@ -4571,9 +4581,13 @@ class RoundButton(tk.Canvas):
         self._min_width = min_width
         self._radius = radius
         self._fixed_width = width is not None
-        self._font = tkfont.Font(family="Segoe UI", size=font_size, weight=("bold" if bold else "normal"))
+        self._font = tkfont.Font(family=UI_FONT, size=font_size, weight=("bold" if bold else "normal"))
         if width is None:
             width = max(min_width, self._font.measure(text) + pad)
+        elif IS_LINUX and not wrap:
+            width = max(width, self._font.measure(text) + 12)
+        if IS_LINUX and not wrap:
+            height = max(height, self._font.metrics("linespace") + 10)
         super().__init__(parent, width=width, height=height, bg=bg,
                          highlightthickness=0, bd=0, cursor="hand2", takefocus=0)
         self._draw()
@@ -4673,7 +4687,7 @@ class RoundCheck(tk.Canvas):
         self.command = command
         self._bg = bg
         self._hover = False
-        self._font = tkfont.Font(family="Segoe UI", size=font_size)
+        self._font = tkfont.Font(family=UI_FONT, size=font_size)
         w = self._font.measure(text) + 30
         super().__init__(parent, width=w, height=24, bg=bg, highlightthickness=0,
                          bd=0, cursor="hand2", takefocus=0)
@@ -4968,9 +4982,9 @@ class MixerStrip(tk.Canvas):
         audible = True if master else self.mixer.is_audible(self.idx)
         top, bot, tx = self.TRACK_TOP, self.TRACK_BOT, self.TRACK_X
         # label + dB value
-        self.create_text(self.W / 2.0, 12, text=self.label, font=("Segoe UI", 8, "bold"),
+        self.create_text(self.W / 2.0, 12, text=self.label, font=(UI_FONT, 8, "bold"),
                          fill=(ACCENT if audible else MUTED))
-        self.create_text(self.W / 2.0, 30, text=self._db_text(g), font=("Segoe UI", 7),
+        self.create_text(self.W / 2.0, 30, text=self._db_text(g), font=(UI_FONT, 7),
                          fill=(FG if audible else MUTED))
         # fader track, unity tick, fill, handle
         self.create_rectangle(tx - 3, top, tx + 3, bot, fill=FIELD_BG, outline=FIELD_EDGE)
@@ -4989,7 +5003,7 @@ class MixerStrip(tk.Canvas):
         self.create_line(mx0 + 1, bot, mx1 - 1, bot, fill="#ffffff", tags="meter_hold", state="hidden")
         self._paint_meter()
         if master:
-            self.create_text(self.W / 2.0, self.MS_Y0 + 22, text="master", font=("Segoe UI", 7), fill=MUTED)
+            self.create_text(self.W / 2.0, self.MS_Y0 + 22, text="master", font=(UI_FONT, 7), fill=MUTED)
             return
         # Mute / Solo
         for txt, x0, active, on_fill, on_edge in (
@@ -4999,7 +5013,7 @@ class MixerStrip(tk.Canvas):
                                   fill=(on_fill if active else FIELD_BG),
                                   outline=(on_edge if active else FIELD_EDGE))
             self.create_text(x0 + 10, (self.MS_Y0 + self.MS_Y1) / 2.0, text=txt,
-                             font=("Segoe UI", 8, "bold"), fill=("#ffffff" if active else MUTED))
+                             font=(UI_FONT, 8, "bold"), fill=("#ffffff" if active else MUTED))
         # balance / pan
         pan = float(ch["pan"])
         py = self.PAN_Y
@@ -5015,10 +5029,10 @@ class MixerStrip(tk.Canvas):
             ptxt = "L%d" % int(round(-pan * 100))
         else:
             ptxt = "R%d" % int(round(pan * 100))
-        self.create_text(self.W / 2.0, py + 18, text=ptxt, font=("Segoe UI", 7), fill=MUTED)
+        self.create_text(self.W / 2.0, py + 18, text=ptxt, font=(UI_FONT, 7), fill=MUTED)
 
 
-def _ui_entry(parent, textvariable, width=28, font=("Segoe UI", 10)):
+def _ui_entry(parent, textvariable, width=28, font=(UI_FONT, 10)):
     return tk.Entry(parent, textvariable=textvariable, width=width, font=font,
                     bg=FIELD_BG, fg=FG, insertbackground=ACCENT, relief=tk.FLAT,
                     highlightthickness=1, highlightbackground=FIELD_EDGE,
@@ -5037,7 +5051,7 @@ def _ui_card(parent, title=None, pack_kw=None):
         head.pack(fill=tk.X, padx=14, pady=(10, 0))
         tk.Frame(head, bg=ACCENT, width=3, height=11).pack(side=tk.LEFT, padx=(0, 7))
         tk.Label(head, text=title.upper(), bg=CARD_BG, fg=ACCENT,
-                 font=("Segoe UI", 8, "bold")).pack(side=tk.LEFT)
+                 font=(UI_FONT, 8, "bold")).pack(side=tk.LEFT)
         inner.pack(fill=tk.BOTH, expand=True, padx=14, pady=(7, 12))
     else:
         inner.pack(fill=tk.BOTH, expand=True, padx=14, pady=12)
@@ -5587,6 +5601,9 @@ class App:
         except Exception:
             pass
         root.configure(bg=BG)
+        if IS_LINUX:
+            linux_ui.set_icon(root, _res("mpc_icon.png"))
+            linux_ui.bind_wheel(root)
         try:
             if not IS_LINUX:
                 root.overrideredirect(True) # frameless: in-app title bar and window buttons
@@ -6416,7 +6433,7 @@ class App:
         self.tb_main = tk.Frame(self.toolbar, bg=TOOLBAR_BG)
         self.tb_buttons = tk.Frame(self.toolbar, bg=TOOLBAR_BG)
         self.tb_title = tk.Label(self.tb_main, text="%s  v%s" % (APP_NAME.upper(), APP_VERSION),
-                                 bg=TOOLBAR_BG, fg=ACCENT, font=("Segoe UI", 11, "bold"))
+                                 bg=TOOLBAR_BG, fg=ACCENT, font=(UI_FONT, 11, "bold"))
         self.tb_title.pack(side=tk.LEFT, padx=10, pady=4)
         # In-app window controls (the native title bar is disabled: overrideredirect window).
         self._win_close_btn = TitleBarButton(self.tb_main, "close", self.on_close)
@@ -6426,10 +6443,10 @@ class App:
             self._win_close_btn.pack(side=tk.RIGHT, padx=(0, 3), pady=3)
             self._win_max_btn.pack(side=tk.RIGHT, padx=1, pady=3)
             self._win_min_btn.pack(side=tk.RIGHT, padx=1, pady=3)
-        self.link_label = tk.Label(self.tb_main, text="\u25cf", bg=TOOLBAR_BG, fg=GREEN, font=("Segoe UI", 12))
+        self.link_label = tk.Label(self.tb_main, text="\u25cf", bg=TOOLBAR_BG, fg=GREEN, font=(UI_FONT, 12))
         self.link_label.pack(side=tk.RIGHT, padx=(8, 10))
         self.tb_hint = tk.Label(self.tb_main, text="right-click holds \u00b7 F11 fullscreen",
-                                bg=TOOLBAR_BG, fg=DIM, font=("Segoe UI", 8))
+                                bg=TOOLBAR_BG, fg=DIM, font=(UI_FONT, 8))
         self.tb_hint.pack(side=tk.RIGHT, padx=10)
         for _wdg in () if IS_LINUX else (self.toolbar, self.tb_main, self.tb_title, self.tb_hint):
             try:
@@ -6583,16 +6600,16 @@ class App:
         tk.Frame(bar, bg=CARD_EDGE, height=1).pack(fill=tk.X, side=tk.TOP)
         self.status_var = tk.StringVar(value="Connected to %s · addin %s" % (self.conn.host, self.info.get("version", "?")))
         self.status_label = tk.Label(bar, textvariable=self.status_var, bg="#0a0a0c", fg="#a9b0ba",
-                                     font=("Segoe UI", 8), anchor="w", padx=10, pady=3)
+                                     font=(UI_FONT, 8), anchor="w", padx=10, pady=3)
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self.audio_status_var = tk.StringVar(value="audio: starting")
         self.audio_status_label = tk.Label(bar, textvariable=self.audio_status_var, bg="#0a0a0c",
-                                           fg=MUTED, font=("Segoe UI", 8), anchor="e",
+                                           fg=MUTED, font=(UI_FONT, 8), anchor="e",
                                            padx=10, pady=3)
         self.audio_status_label.pack(side=tk.RIGHT)
         self.info_status_var = tk.StringVar(value="")
         self.info_status_label = tk.Label(bar, textvariable=self.info_status_var, bg="#0a0a0c",
-                                          fg=MUTED, font=("Segoe UI", 8), anchor="e",
+                                          fg=MUTED, font=(UI_FONT, 8), anchor="e",
                                           padx=10, pady=3)
         self.info_status_label.pack(side=tk.RIGHT)
 
@@ -7948,14 +7965,14 @@ class App:
             title_fill = ERR if error else FG
             if detail:
                 canvas.create_text(cx, cy - dsize * 1.3, text=title, fill=title_fill,
-                                   font=("Segoe UI", tsize, "bold"), width=wrap, justify="center",
+                                   font=(UI_FONT, tsize, "bold"), width=wrap, justify="center",
                                    anchor="center", tags=("screen_notice",))
                 canvas.create_text(cx, cy + dsize * 2.3, text=detail, fill="#ffd0d0" if error else DIM,
-                                   font=("Segoe UI", dsize), width=wrap, justify="center",
+                                   font=(UI_FONT, dsize), width=wrap, justify="center",
                                    anchor="center", tags=("screen_notice",))
             else:
                 canvas.create_text(cx, cy, text=title, fill=title_fill,
-                                   font=("Segoe UI", tsize, "bold"), width=wrap, justify="center",
+                                   font=(UI_FONT, tsize, "bold"), width=wrap, justify="center",
                                    anchor="center", tags=("screen_notice",))
             canvas.tag_raise("screen_notice")
         except Exception:
@@ -8135,7 +8152,7 @@ class App:
                                            width=1, tags=("shift_btns",))
                         fs = -max(6, int(round(9.6 * sc)))
                         canvas.create_text((X0 + X1) / 2.0, (Y0 + Y1) / 2.0, text=sub,
-                                           fill=self._hex_rgb(txt), font=("Segoe UI", fs, "bold"),
+                                           fill=self._hex_rgb(txt), font=(UI_FONT, fs, "bold"),
                                            anchor="center", tags=("shift_btns",))
                 else:
                     canvas.create_rectangle(X0, Y0, X1, Y1, outline="#ff5252", width=1,
@@ -8347,13 +8364,13 @@ class App:
         cy = y_row + psz * 0.85
         name = str(presets[idx].get("name") or "Preset") if 0 <= idx < len(presets) else "Preset"
         canvas.create_text(tx + psz * 1.1, cy, text="\u25c0", fill="#c9ced6",
-                           font=("Segoe UI", psz, "bold"), anchor="w", tags=tags)
+                           font=(UI_FONT, psz, "bold"), anchor="w", tags=tags)
         canvas.create_text(rx - psz * 1.1, cy, text="\u25b6", fill="#c9ced6",
-                           font=("Segoe UI", psz, "bold"), anchor="e", tags=tags)
+                           font=(UI_FONT, psz, "bold"), anchor="e", tags=tags)
         label = "%s  (%d/%d)" % (name, idx + 1, len(presets))
-        label = self._canvas_fit_text(label, ("Segoe UI", psz, "bold"), max(30.0, (rx - tx) - psz * 5.6))
+        label = self._canvas_fit_text(label, (UI_FONT, psz, "bold"), max(30.0, (rx - tx) - psz * 5.6))
         canvas.create_text((tx + rx) / 2.0, cy, text=label, fill=red,
-                           font=("Segoe UI", psz, "bold"), anchor="center", tags=tags)
+                           font=(UI_FONT, psz, "bold"), anchor="center", tags=tags)
         self._fav_preset_hits = [
             {"preset_step": -1, "x0": tx, "x1": tx + psz * 2.4, "y0": y_row, "y1": y_row + psz * 1.7},
             {"preset_step": 1, "x0": rx - psz * 2.4, "x1": rx, "y0": y_row, "y1": y_row + psz * 1.7}]
@@ -8391,11 +8408,11 @@ class App:
                                     width=1, tags=tags)
             canvas.create_rectangle(x0, y0, x0 + accent_w, y0 + height, fill=red, outline="", tags=tags)
             canvas.create_text(tx, head_cy, text="FAVORITES", fill="#f2f5fa",
-                               font=("Segoe UI", title_sz, "bold"), anchor="w", tags=tags)
+                               font=(UI_FONT, title_sz, "bold"), anchor="w", tags=tags)
             canvas.create_text(rx - title_sz * 1.25, head_cy, text="%d" % len(favs_all),
-                               fill="#8d96a3", font=("Segoe UI", csz, "bold"), anchor="e", tags=tags)
+                               fill="#8d96a3", font=(UI_FONT, csz, "bold"), anchor="e", tags=tags)
             canvas.create_text(rx, head_cy, text="\u25b8", fill="#f2f5fa",
-                               font=("Segoe UI", title_sz, "bold"), anchor="e", tags=tags)
+                               font=(UI_FONT, title_sz, "bold"), anchor="e", tags=tags)
             self._fav_toggle_hit = {"toggle": True, "index": -1,
                                     "x0": x0, "x1": x1, "y0": y0, "y1": y0 + head_h}
             if multi:
@@ -8411,9 +8428,9 @@ class App:
                                     width=1, tags=tags)
             canvas.create_rectangle(x0, y0, x0 + accent_w, y0 + height, fill=red, outline="", tags=tags)
             canvas.create_text(tx, head_cy, text="FAVORITES", fill="#f2f5fa",
-                               font=("Segoe UI", title_sz, "bold"), anchor="w", tags=tags)
+                               font=(UI_FONT, title_sz, "bold"), anchor="w", tags=tags)
             canvas.create_text(rx, head_cy, text="\u25be", fill="#f2f5fa",
-                               font=("Segoe UI", title_sz, "bold"), anchor="e", tags=tags)
+                               font=(UI_FONT, title_sz, "bold"), anchor="e", tags=tags)
             self._fav_toggle_hit = {"toggle": True, "index": -1,
                                     "x0": x0, "x1": x1, "y0": y0, "y1": y0 + head_h}
             if multi:
@@ -8421,7 +8438,7 @@ class App:
             canvas.create_text(tx, content_top + 2.0,
                                text="No favorites yet. Open the Favorites editor (toolbar Favorites) or right-click a "
                                     "Shift button on the panel to add buttons / Shift functions here.",
-                               fill="#8d96a3", font=("Segoe UI", csz), anchor="nw",
+                               fill="#8d96a3", font=(UI_FONT, csz), anchor="nw",
                                width=max(40.0, rx - tx), justify="left", tags=tags)
             return height + gap
 
@@ -8442,9 +8459,9 @@ class App:
                                 width=1, tags=tags)
         canvas.create_rectangle(x0, y0, x0 + accent_w, y0 + height, fill=red, outline="", tags=tags)
         canvas.create_text(tx, head_cy, text="FAVORITES", fill="#f2f5fa",
-                           font=("Segoe UI", title_sz, "bold"), anchor="w", tags=tags)
+                           font=(UI_FONT, title_sz, "bold"), anchor="w", tags=tags)
         canvas.create_text(rx, head_cy, text="\u25be", fill="#f2f5fa",
-                           font=("Segoe UI", title_sz, "bold"), anchor="e", tags=tags)
+                           font=(UI_FONT, title_sz, "bold"), anchor="e", tags=tags)
         self._fav_toggle_hit = {"toggle": True, "index": -1,
                                 "x0": x0, "x1": x1, "y0": y0, "y1": y0 + head_h}
         if multi:
@@ -8460,20 +8477,20 @@ class App:
             is_shift = fav.get("type") == "shift"
             canvas.create_rectangle(bx0, by0, bx1, by1, fill="#17191d", outline="#3b3f48",
                                     width=1, tags=tags)
-            t = self._canvas_fit_text(str(title).upper(), ("Segoe UI", tsz, "bold"), tile_w - 6)
+            t = self._canvas_fit_text(str(title).upper(), (UI_FONT, tsz, "bold"), tile_w - 6)
             canvas.create_text((bx0 + bx1) / 2.0, by0 + tile_h * 0.36, text=t,
                                fill=("#ff6a6a" if is_shift else "#f2f2f4"),
-                               font=("Segoe UI", tsz, "bold"), anchor="center", tags=tags)
-            cap = self._canvas_fit_text(str(caption).upper(), ("Segoe UI", csz), tile_w - 6)
+                               font=(UI_FONT, tsz, "bold"), anchor="center", tags=tags)
+            cap = self._canvas_fit_text(str(caption).upper(), (UI_FONT, csz), tile_w - 6)
             canvas.create_text((bx0 + bx1) / 2.0, by0 + tile_h * 0.74, text=cap,
-                               fill="#8d96a3", font=("Segoe UI", csz), anchor="center", tags=tags)
+                               fill="#8d96a3", font=(UI_FONT, csz), anchor="center", tags=tags)
             self._fav_hits.append({
                 "index": i, "x0": bx0, "x1": bx1, "y0": by0, "y1": by1,
                 "type": fav.get("type"), "name": fav.get("name")})
         if more > 0:
             canvas.create_text(tx, y0 + height - pad * 0.35,
                                text="+%d more \u00b7 Edit Favorites" % more, fill="#6a7684",
-                               font=("Segoe UI", csz), anchor="sw", tags=tags)
+                               font=(UI_FONT, csz), anchor="sw", tags=tags)
         return height + gap
 
     # ------------------------------------------------------ Q-Link panel
@@ -8693,11 +8710,11 @@ class App:
         avail_title = max(40.0, rx - tx - value_sz * 2.2)
         fit = getattr(self, "_canvas_fit_text", None)
         if fit:
-            title = fit(title, ("Segoe UI", title_sz, "bold"), avail_title)
+            title = fit(title, (UI_FONT, title_sz, "bold"), avail_title)
         canvas.create_text(tx, top, text=title, fill=red,
-                           font=("Segoe UI", title_sz, "bold"), anchor="nw", tags=tags)
+                           font=(UI_FONT, title_sz, "bold"), anchor="nw", tags=tags)
         canvas.create_text(rx, top, text="%d" % val, fill="#f2f2f4",
-                           font=("Segoe UI", value_sz, "bold"), anchor="ne", tags=tags)
+                           font=(UI_FONT, value_sz, "bold"), anchor="ne", tags=tags)
         usable = max(40.0, rx - tx)
         box_w = max(20.0, min(66.0, usable * (0.20 if standalone else 0.195)))
         if standalone:
@@ -8722,7 +8739,7 @@ class App:
                                     width=1, tags=tags)
             canvas.create_text((bx_0 + bx_1) / 2.0, mid_y, text=side,
                                fill=("#181a20" if active else "#8a8f99"),
-                               font=("Segoe UI", max(8, small_sz), "bold"), tags=tags)
+                               font=(UI_FONT, max(8, small_sz), "bold"), tags=tags)
         canvas.create_line(track_x0, mid_y, track_x1, mid_y, fill="#000000",
                            width=max(2.0, box_h * 0.08), tags=tags)
         frac = val / 127.0
@@ -8736,7 +8753,7 @@ class App:
         if standalone:
             canvas.create_text(tx, y1 - pad * 0.55,
                                text="Project Crossfader 1  \u00b7  drag A \u2194 B",
-                               fill="#6a7684", font=("Segoe UI", small_sz),
+                               fill="#6a7684", font=(UI_FONT, small_sz),
                                anchor="sw", tags=tags)
 
     def _draw_qlink_panel(self):
@@ -8811,7 +8828,7 @@ class App:
                 canvas.create_rectangle(x0, y0, x0 + accent_w, y1, fill=red,
                                         outline="", tags=tags)
                 canvas.create_text(tx, y0 + pad * 0.8, text="Q-LINK", fill="#f2f5fa",
-                                   font=("Segoe UI", title_sz, "bold"), anchor="nw", tags=tags)
+                                   font=(UI_FONT, title_sz, "bold"), anchor="nw", tags=tags)
                 dots_r = max(2.5, min(5.0, pw * 0.016))
                 dot_x = rx - dots_r
                 dot_y = y0 + pad * 0.8 + title_sz * 0.55
@@ -8831,7 +8848,7 @@ class App:
                 if not has_data:
                     canvas.create_text((x0 + x1) / 2.0, (y0 + y1_q) / 2.0,
                                        text="Waiting for Q-Link helper...\nInstall it in Settings > Q-Link panel, then reload scripts.",
-                                       fill=DIM, font=("Segoe UI", small_sz), width=max(60, int(pw - 2 * pad)),
+                                       fill=DIM, font=(UI_FONT, small_sz), width=max(60, int(pw - 2 * pad)),
                                        justify="center", anchor="center", tags=tags)
                 elif mode == "bank":
                     body_top = header_y + pad * 0.4
@@ -8845,26 +8862,26 @@ class App:
                         cy = body_top + n * row_h + ring_r + 2.0
                         self._draw_qlink_ring(canvas, cx, cy, ring_r, shown_pos, tags)
                         ty = cy + ring_r + 5.0
-                        tgt = self._canvas_fit_text(row["target"].upper(), ("Segoe UI", small_sz), pw - 2 * pad)
+                        tgt = self._canvas_fit_text(row["target"].upper(), (UI_FONT, small_sz), pw - 2 * pad)
                         canvas.create_text(cx, ty, text=tgt, fill="#b9bcc2",
-                                           font=("Segoe UI", small_sz), anchor="n", tags=tags)
-                        val = self._canvas_fit_text(row["value"], ("Segoe UI", value_sz), pw - 2 * pad)
+                                           font=(UI_FONT, small_sz), anchor="n", tags=tags)
+                        val = self._canvas_fit_text(row["value"], (UI_FONT, value_sz), pw - 2 * pad)
                         canvas.create_text(cx, ty + small_sz * 1.9, text=val, fill="#f2f2f4",
-                                           font=("Segoe UI", value_sz), anchor="n", tags=tags)
+                                           font=(UI_FONT, value_sz), anchor="n", tags=tags)
                         self._qlink_hits.append({
                             "index": qidx, "x0": tx, "x1": rx,
                             "y0": body_top + n * row_h, "y1": body_top + (n + 1) * row_h,
                             "cx": cx, "cy": cy, "r": ring_r, "target": row["target"]})
                     canvas.create_text(tx, y1_q - pad * 0.45, text="BANK %d  \u00b7  MPC Q-Link state" % bank,
-                                       fill="#6a7684", font=("Segoe UI", small_sz), anchor="sw", tags=tags)
+                                       fill="#6a7684", font=(UI_FONT, small_sz), anchor="sw", tags=tags)
                 else:
                     # All 16 Q-Links: two columns of 8 compact knobs (banks 1-2 left, 3-4 right).
                     body_top = header_y + pad * 0.35
                     avail = max(80.0, y1_q - body_top - pad * 0.35)
-                    head_font = ("Segoe UI", head_sz, "bold")
+                    head_font = (UI_FONT, head_sz, "bold")
                     cell_sz = max(7, min(9, int(round(pw * 0.028))))
-                    tgt_font = ("Segoe UI", cell_sz, "bold")
-                    val_font = ("Segoe UI", cell_sz)
+                    tgt_font = (UI_FONT, cell_sz, "bold")
+                    val_font = (UI_FONT, cell_sz)
                     col_gap = max(6.0, pw * 0.035)
                     col_w = max(30.0, (rx - tx - col_gap) / 2.0)
                     head_h = max(13.0, min(19.0, avail * 0.042))
@@ -10564,6 +10581,8 @@ class App:
             return "break"
         if getattr(self, "_popups", None):
             return "break"
+        if IS_LINUX:                                # Esc only closes panels; the window has its own close button
+            return "break"
         self.on_close()
         return "break"
 
@@ -10813,7 +10832,7 @@ class App:
                  "title": title, "fixed": fixed}
         head = tk.Frame(card, bg=CARD_BG)
         head.pack(fill=tk.X, padx=16, pady=(12, 2))
-        tk.Label(head, text=title, bg=CARD_BG, fg=FG, font=("Segoe UI", 12, "bold")).pack(side=tk.LEFT)
+        tk.Label(head, text=title, bg=CARD_BG, fg=FG, font=(UI_FONT, 12, "bold")).pack(side=tk.LEFT)
 
         def cancel():
             cb = on_cancel
@@ -10884,7 +10903,7 @@ class App:
         st = self._open_modal(title, var=var)
         body = st["body"]
         tk.Label(body, text=message, bg=CARD_BG, fg=FG, justify=tk.LEFT, wraplength=430,
-                 font=("Segoe UI", 9)).pack(anchor="w", padx=2, pady=(4, 8))
+                 font=(UI_FONT, 9)).pack(anchor="w", padx=2, pady=(4, 8))
         foot = tk.Frame(st["card"], bg=CARD_BG)
         foot.pack(fill=tk.X, padx=16, pady=(4, 14))
         RoundButton(foot, yes, lambda: st["close"](True), primary=True, bg=CARD_BG,
@@ -10902,7 +10921,7 @@ class App:
         st = self._open_modal(title, var=var)
         body = st["body"]
         tk.Label(body, text=message, bg=CARD_BG, fg=(ERR if error else FG), justify=tk.LEFT,
-                 wraplength=440, font=("Segoe UI", 9)).pack(anchor="w", padx=2, pady=(4, 8))
+                 wraplength=440, font=(UI_FONT, 9)).pack(anchor="w", padx=2, pady=(4, 8))
         foot = tk.Frame(st["card"], bg=CARD_BG)
         foot.pack(fill=tk.X, padx=16, pady=(4, 14))
         RoundButton(foot, "OK", lambda: st["close"](True), primary=True, bg=CARD_BG,
@@ -10924,7 +10943,7 @@ class App:
         st = self._open_modal(title, var=var)
         body = st["body"]
         tk.Label(body, text=prompt, bg=CARD_BG, fg=FG, justify=tk.LEFT, wraplength=440,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(4, 8))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(4, 8))
         svar = tk.StringVar(master=self.root, value=initial)
         ent = _ui_entry(body, svar, width=40)
         if show:
@@ -10982,7 +11001,7 @@ class App:
                     bg=CARD_BG, width=56, height=28).pack(side=tk.LEFT)
         RoundButton(top, "Home", lambda: navigate(os.path.expanduser("~")),
                     bg=CARD_BG, width=68, height=28).pack(side=tk.LEFT, padx=(4, 6))
-        pent = _ui_entry(top, path_var, width=40, font=("Segoe UI", 9))
+        pent = _ui_entry(top, path_var, width=40, font=(UI_FONT, 9))
         pent.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
         RoundButton(top, "Go", lambda: navigate(path_var.get()),
                     bg=CARD_BG, width=52, height=28).pack(side=tk.LEFT, padx=(4, 0))
@@ -10992,10 +11011,10 @@ class App:
         left = tk.Frame(mid, bg=CARD_BG)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8))
         tk.Label(left, text="PLACES", bg=CARD_BG, fg=ACCENT,
-                 font=("Segoe UI", 7, "bold")).pack(anchor="w", pady=(0, 2))
+                 font=(UI_FONT, 7, "bold")).pack(anchor="w", pady=(0, 2))
         places = _file_places()
         plb = tk.Listbox(left, width=18, height=8, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                         selectforeground="#ffffff", relief=tk.FLAT, font=("Segoe UI", 9),
+                         selectforeground="#ffffff", relief=tk.FLAT, font=(UI_FONT, 9),
                          highlightthickness=1, highlightbackground=FIELD_EDGE, activestyle="none",
                          exportselection=False, bd=0)
         plb.pack(fill=tk.Y, expand=True)
@@ -11006,14 +11025,14 @@ class App:
         lhead = tk.Frame(right, bg=CARD_BG)
         lhead.pack(fill=tk.X)
         tk.Label(lhead, text="FOLDERS / FILES", bg=CARD_BG, fg=ACCENT,
-                 font=("Segoe UI", 7, "bold")).pack(side=tk.LEFT)
+                 font=(UI_FONT, 7, "bold")).pack(side=tk.LEFT)
         count_var = tk.StringVar(master=self.root, value="")
         tk.Label(lhead, textvariable=count_var, bg=CARD_BG, fg=MUTED,
-                 font=("Segoe UI", 7)).pack(side=tk.RIGHT)
+                 font=(UI_FONT, 7)).pack(side=tk.RIGHT)
         lwrap = tk.Frame(right, bg=CARD_BG)
         lwrap.pack(fill=tk.BOTH, expand=True, pady=(2, 0))
         flb = tk.Listbox(lwrap, bg=FIELD_BG, fg=FG, selectbackground=ACCENT, selectforeground="#ffffff",
-                         relief=tk.FLAT, font=("Segoe UI", 9), highlightthickness=1,
+                         relief=tk.FLAT, font=(UI_FONT, 9), highlightthickness=1,
                          highlightbackground=FIELD_EDGE, activestyle="none", exportselection=False, bd=0)
         fvs = DarkScrollbar(lwrap, command=flb.yview, width=14, bg=FIELD_BG)
         flb.configure(yscrollcommand=fvs.set)
@@ -11028,16 +11047,16 @@ class App:
                 RoundCheck(frow, "Show all files (%s)" % (filetypes[0][0] if filetypes else "all"),
                            show_all, lambda: refresh(), bg=CARD_BG, font_size=8).pack(side=tk.LEFT)
             tk.Label(frow, text="File name", bg=CARD_BG, fg=DIM,
-                     font=("Segoe UI", 8)).pack(side=tk.LEFT, padx=((10 if pats else 0), 6))
+                     font=(UI_FONT, 8)).pack(side=tk.LEFT, padx=((10 if pats else 0), 6))
             name_var = tk.StringVar(master=self.root, value=os.path.basename(initialfile or ""))
-            nent = _ui_entry(frow, name_var, width=34, font=("Segoe UI", 9))
+            nent = _ui_entry(frow, name_var, width=34, font=(UI_FONT, 9))
             nent.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
         else:
             name_var = tk.StringVar(master=self.root, value="")
             tk.Label(frow, text="Open a folder from the list, then click Select folder.",
-                     bg=CARD_BG, fg=DIM, font=("Segoe UI", 8)).pack(side=tk.LEFT)
+                     bg=CARD_BG, fg=DIM, font=(UI_FONT, 8)).pack(side=tk.LEFT)
         err_lbl = tk.Label(body, textvariable=err_var, bg=CARD_BG, fg=ERR, anchor="w",
-                           font=("Segoe UI", 8))
+                           font=(UI_FONT, 8))
         err_lbl.pack(fill=tk.X, pady=(2, 0))
 
         def set_err(msg):
@@ -11207,8 +11226,8 @@ class App:
             sw.bind("<Button-1>", lambda e, cc=c: pick(cc))
         row = tk.Frame(body, bg=CARD_BG)
         row.pack(fill=tk.X, pady=(8, 4))
-        tk.Label(row, text="Hex", bg=CARD_BG, fg=DIM, font=("Segoe UI", 8)).pack(side=tk.LEFT, padx=(0, 6))
-        ent = _ui_entry(row, hex_var, width=12, font=("Consolas", 10))
+        tk.Label(row, text="Hex", bg=CARD_BG, fg=DIM, font=(UI_FONT, 8)).pack(side=tk.LEFT, padx=(0, 6))
+        ent = _ui_entry(row, hex_var, width=12, font=(MONO_FONT, 10))
         ent.pack(side=tk.LEFT, ipady=3)
 
         def typed(*_a):
@@ -11278,7 +11297,7 @@ class App:
                            accent=True, bg=TOOLBAR_BG, width=88, height=26, font_size=9)
         back.pack(side=tk.LEFT, padx=(10, 10), pady=6)
         tk.Label(head, text=title, bg=TOOLBAR_BG, fg=FG,
-                 font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
+                 font=(UI_FONT, 10, "bold")).pack(side=tk.LEFT)
         body = _PanelBody(outer, bg=BG)
         body.pack(fill=tk.BOTH, expand=True)
         body._panel_outer = outer
@@ -11353,7 +11372,7 @@ class App:
         text = label or self.meta.get("buttons", {}).get(name, _pretty(name))
         b = tk.Button(parent, text=text, wraplength=150, justify=tk.CENTER, bg="#333333", fg="#ededed",
                       activebackground="#4b4b4b", activeforeground="#ffffff", relief=tk.FLAT,
-                      font=("Segoe UI", 9), command=lambda n=name: self.tap_button(n))
+                      font=(UI_FONT, 9), command=lambda n=name: self.tap_button(n))
         if name not in self.available:
             b.configure(state=tk.DISABLED, bg="#252525", fg="#666666")
         return b
@@ -11555,12 +11574,12 @@ class App:
         head = tk.Frame(w, bg=BG)
         head.pack(fill=tk.X, padx=18, pady=(16, 12))
         tk.Label(head, text=kicker.upper(), bg=BG, fg=ACCENT,
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
+                 font=(UI_FONT, 8, "bold")).pack(anchor="w")
         tk.Label(head, text=title, bg=BG, fg=FG,
-                 font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(1, 0))
+                 font=(UI_FONT, 15, "bold")).pack(anchor="w", pady=(1, 0))
         if subtitle:
             tk.Label(head, text=subtitle, bg=BG, fg=DIM, justify=tk.LEFT,
-                     font=("Segoe UI", 9)).pack(anchor="w", pady=(3, 0))
+                     font=(UI_FONT, 9)).pack(anchor="w", pady=(3, 0))
         return head
 
     def open_all_buttons(self):
@@ -11575,13 +11594,13 @@ class App:
         card, body = _ui_card(w, None, {"fill": "both", "expand": True, "padx": 18, "pady": (0, 16)})
         srow = tk.Frame(body, bg=CARD_BG)
         srow.pack(fill=tk.X, pady=(0, 8))
-        tk.Label(srow, text="Search", bg=CARD_BG, fg=FG, font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        tk.Label(srow, text="Search", bg=CARD_BG, fg=FG, font=(UI_FONT, 9)).pack(side=tk.LEFT)
         query_var = tk.StringVar()
-        search_ent = _ui_entry(srow, query_var, width=30, font=("Segoe UI", 10))
+        search_ent = _ui_entry(srow, query_var, width=30, font=(UI_FONT, 10))
         search_ent.pack(side=tk.LEFT, padx=(8, 0), ipady=4)
         count_var = tk.StringVar()
         tk.Label(srow, textvariable=count_var, bg=CARD_BG, fg=MUTED,
-                 font=("Segoe UI", 8)).pack(side=tk.LEFT, padx=(10, 0))
+                 font=(UI_FONT, 8)).pack(side=tk.LEFT, padx=(10, 0))
         sf = ScrollFrame(body, bg=CARD_BG)
         sf.pack(fill=tk.BOTH, expand=True)
         grid = tk.Frame(sf.inner, bg=CARD_BG)
@@ -11708,7 +11727,7 @@ class App:
                               {"fill": "x", "padx": 18, "pady": (0, 10)})
         meter_var = tk.StringVar(value="Direct tap signal: waiting for data...")
         meter_label = tk.Label(body, textvariable=meter_var, bg=CARD_BG, fg=DIM, anchor="w",
-                               font=("Consolas", 8))
+                               font=(MONO_FONT, 8))
         meter_label.pack(fill=tk.X, pady=(0, 4))
         row = tk.Frame(body, bg=CARD_BG)
         row.pack(anchor="w")
@@ -11728,7 +11747,7 @@ class App:
                             "still gets the raw 32 channels. USB audio and Link Audio carry a stereo mix only, "
                             "so this mixer applies to the direct tap.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=900,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(8, 0))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(8, 0))
 
         def set_metering(on):
             for name in ("tap_audio", "usb_audio"):
@@ -11850,7 +11869,7 @@ class App:
         RoundButton(foot, "Close", on_close, bg=BG, width=96, height=30).pack(side=tk.RIGHT)
         tk.Label(foot, text="Solo overrides mute on other channels; the mix clips at full scale. "
                             "Saved in config.json (mixer).",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 8), wraplength=680, justify=tk.LEFT).pack(side=tk.LEFT, padx=(12, 0))
+                 bg=BG, fg=MUTED, font=(UI_FONT, 8), wraplength=680, justify=tk.LEFT).pack(side=tk.LEFT, padx=(12, 0))
         try:
             w.protocol("WM_DELETE_WINDOW", on_close)
         except Exception:
@@ -11878,14 +11897,14 @@ class App:
         pw_ = tk.Frame(pbody, bg=CARD_BG)
         pw_.pack(fill=tk.X)
         preset_lb = tk.Listbox(pw_, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                               selectforeground="#ffffff", relief=tk.FLAT, font=("Segoe UI", 9),
+                               selectforeground="#ffffff", relief=tk.FLAT, font=(UI_FONT, 9),
                                highlightthickness=1, highlightbackground=FIELD_EDGE,
                                activestyle="none", exportselection=False, height=4)
         preset_lb.pack(fill=tk.X)
         pctl = tk.Frame(pbody, bg=CARD_BG)
         pctl.pack(fill=tk.X, pady=(6, 0))
         pname_var = tk.StringVar()
-        pname_ent = _ui_entry(pctl, pname_var, width=16, font=("Segoe UI", 9))
+        pname_ent = _ui_entry(pctl, pname_var, width=16, font=(UI_FONT, 9))
         pname_ent.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
         pbtns = tk.Frame(pbody, bg=CARD_BG)
         pbtns.pack(fill=tk.X, pady=(6, 0))
@@ -11893,14 +11912,14 @@ class App:
             pbtns.grid_columnconfigure(c, weight=1, uniform="pbtn")
         tk.Label(pbody, text="Selecting a preset makes it the active one shown in the side column. Rename edits the "
                              "selected preset's name.", bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=390,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(6, 0))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(6, 0))
 
         # ---- Favorites in the active preset
         fc, fbody = _ui_card(left, "Favorites in this preset", {"fill": "both", "expand": True})
         fwrap = tk.Frame(fbody, bg=CARD_BG)
         fwrap.pack(fill=tk.BOTH, expand=True)
         fav_lb = tk.Listbox(fwrap, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                            selectforeground="#ffffff", relief=tk.FLAT, font=("Segoe UI", 9),
+                            selectforeground="#ffffff", relief=tk.FLAT, font=(UI_FONT, 9),
                             highlightthickness=1, highlightbackground=FIELD_EDGE,
                             activestyle="none", exportselection=False)
         lvs = DarkScrollbar(fwrap, command=fav_lb.yview, width=14, bg=FIELD_BG)
@@ -11916,7 +11935,7 @@ class App:
         rwrap = tk.Frame(rbody, bg=CARD_BG)
         rwrap.pack(fill=tk.BOTH, expand=True)
         cat_lb = tk.Listbox(rwrap, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                            selectforeground="#ffffff", relief=tk.FLAT, font=("Segoe UI", 9),
+                            selectforeground="#ffffff", relief=tk.FLAT, font=(UI_FONT, 9),
                             highlightthickness=1, highlightbackground=FIELD_EDGE,
                             activestyle="none", exportselection=False)
         rvs = DarkScrollbar(rwrap, command=cat_lb.yview, width=14, bg=FIELD_BG)
@@ -12119,7 +12138,7 @@ class App:
                              "it. Shift functions are the red labels printed under (or on) each panel button. New users "
                              "start with no favorites; Add recommended fills the usual ones.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=440,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(6, 0))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(6, 0))
         preset_lb.bind("<<ListboxSelect>>", preset_selected)
         fav_lb.bind("<Double-Button-1>", run_selected)
         cat_lb.bind("<Double-Button-1>", add_selected)
@@ -12145,7 +12164,7 @@ class App:
         lwrap = tk.Frame(lbody, bg=CARD_BG)
         lwrap.pack(fill=tk.BOTH, expand=True)
         macro_lb = tk.Listbox(lwrap, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                              selectforeground="#ffffff", relief=tk.FLAT, font=("Segoe UI", 9),
+                              selectforeground="#ffffff", relief=tk.FLAT, font=(UI_FONT, 9),
                               highlightthickness=1, highlightbackground=FIELD_EDGE,
                               activestyle="none", exportselection=False)
         lvs = DarkScrollbar(lwrap, command=macro_lb.yview, width=14, bg=FIELD_BG)
@@ -12162,9 +12181,9 @@ class App:
         top, tbody = _ui_card(right, "Selected macro", {"fill": "x", "pady": (0, 10)})
         name_row = tk.Frame(tbody, bg=CARD_BG)
         name_row.pack(fill=tk.X)
-        tk.Label(name_row, text="Name", bg=CARD_BG, fg=FG, font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        tk.Label(name_row, text="Name", bg=CARD_BG, fg=FG, font=(UI_FONT, 9)).pack(side=tk.LEFT)
         name_var = tk.StringVar()
-        name_ent = _ui_entry(name_row, name_var, width=26, font=("Segoe UI", 10))
+        name_ent = _ui_entry(name_row, name_var, width=26, font=(UI_FONT, 10))
         name_ent.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(8, 0), ipady=4)
 
         ctl = tk.Frame(tbody, bg=CARD_BG)
@@ -12182,13 +12201,13 @@ class App:
 
         macro_status_var = tk.StringVar()
         tk.Label(tbody, textvariable=macro_status_var, bg=CARD_BG, fg=DIM, justify=tk.LEFT,
-                 wraplength=620, font=("Segoe UI", 8)).pack(anchor="w", pady=(6, 0))
+                 wraplength=620, font=(UI_FONT, 8)).pack(anchor="w", pady=(6, 0))
 
         steps_card, sbody = _ui_card(right, "Steps", {"fill": "both", "expand": True})
         swrap = tk.Frame(sbody, bg=CARD_BG)
         swrap.pack(fill=tk.BOTH, expand=True)
         step_lb = tk.Listbox(swrap, bg=FIELD_BG, fg=FG, selectbackground=ACCENT,
-                             selectforeground="#ffffff", relief=tk.FLAT, font=("Consolas", 9),
+                             selectforeground="#ffffff", relief=tk.FLAT, font=(MONO_FONT, 9),
                              highlightthickness=1, highlightbackground=FIELD_EDGE,
                              activestyle="none", exportselection=False)
         svs = DarkScrollbar(swrap, command=step_lb.yview, width=14, bg=FIELD_BG)
@@ -12471,9 +12490,9 @@ class App:
             head = tk.Frame(ed, bg=CARD_BG)
             head.pack(fill=tk.X, pady=(2, 8))
             tk.Label(head, text="STEP %d" % (step_index + 1), bg=CARD_BG, fg=ACCENT,
-                     font=("Segoe UI", 8, "bold")).pack(anchor="w")
+                     font=(UI_FONT, 8, "bold")).pack(anchor="w")
             tk.Label(head, text=self._format_macro_step(step, step_index), bg=CARD_BG, fg=FG,
-                     font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(2, 0))
+                     font=(UI_FONT, 11, "bold")).pack(anchor="w", pady=(2, 0))
             card, ebody = _ui_card(ed, "Values", {"fill": "x", "pady": (0, 10)})
             vars_ = {}
             entries = []
@@ -12482,8 +12501,8 @@ class App:
                 v = tk.StringVar(value=str(value))
                 vars_[key] = v
                 tk.Label(ebody, text=label, bg=CARD_BG, fg=DIM,
-                         font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 1))
-                e = _ui_entry(ebody, v, width=24, font=("Segoe UI", 10))
+                         font=(UI_FONT, 8)).pack(anchor="w", pady=(4, 1))
+                e = _ui_entry(ebody, v, width=24, font=(UI_FONT, 10))
                 e.pack(fill=tk.X, ipady=4)
                 entries.append(e)
                 return e
@@ -12504,7 +12523,7 @@ class App:
                 add_field("Screen Y (0-799)", "y", step.get("y", 0))
             if typ in ("button", "button_down", "button_up", "turn"):
                 tk.Label(ebody, text="Names come from buttons.conf, e.g. PAD-1, ERASE, QLINK1.",
-                         bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
+                         bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w", pady=(4, 0))
             bf = tk.Frame(ed, bg=CARD_BG)
             bf.pack(fill=tk.X, pady=(0, 2))
 
@@ -12612,7 +12631,7 @@ class App:
             return
         self._big_fit = (0, 0)
         self.big_label = tk.Label(w, bg="#000000", fg="#888888", text="Waiting for MPC screen...",
-                                  font=("Segoe UI", 12), bd=0, highlightthickness=0)
+                                  font=(UI_FONT, 12), bd=0, highlightthickness=0)
         self.big_label.pack(expand=True)
         self.big_label.bind("<ButtonPress-1>", self._big_down)
         self.big_label.bind("<B1-Motion>", self._big_move)
@@ -12673,11 +12692,11 @@ class App:
         def add_url_row(title, url, hint):
             card, body = _ui_card(w, None, {"fill": "x", "padx": 18, "pady": (0, 10)})
             tk.Label(body, text=title, bg=CARD_BG, fg=FG,
-                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+                     font=(UI_FONT, 10, "bold")).pack(anchor="w")
             row = tk.Frame(body, bg=CARD_BG)
             row.pack(fill=tk.X, pady=(6, 4))
             var = tk.StringVar(value=url)
-            ent = _ui_entry(row, var, width=54, font=("Consolas", 10))
+            ent = _ui_entry(row, var, width=54, font=(MONO_FONT, 10))
             ent.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5, padx=(0, 8))
 
             def copy_it():
@@ -12691,7 +12710,7 @@ class App:
             RoundButton(row, "Copy", copy_it, accent=True, bg=CARD_BG,
                         width=82, height=31).pack(side=tk.LEFT)
             tk.Label(body, text=hint, bg=CARD_BG, fg=MUTED,
-                     font=("Segoe UI", 8)).pack(anchor="w")
+                     font=(UI_FONT, 8)).pack(anchor="w")
 
         base = self._obs_url or ""
         add_url_row("Full controller view", base,
@@ -12702,7 +12721,7 @@ class App:
         card, body = _ui_card(w, "Sound", {"fill": "x", "padx": 18, "pady": (0, 10)})
         tk.Label(body, text="With MPC LINK AUDIO running on hakai, tick Control audio via OBS in the Browser source.\n"
                             "On first use allow linkaudio-rx through Windows Firewall. Without a Link Audio sender the page is silent.",
-                 bg=CARD_BG, fg=DIM, justify=tk.LEFT, font=("Segoe UI", 9)).pack(anchor="w")
+                 bg=CARD_BG, fg=DIM, justify=tk.LEFT, font=(UI_FONT, 9)).pack(anchor="w")
         bf = tk.Frame(w, bg=BG)
         bf.pack(anchor="e", padx=18, pady=(4, 14))
         RoundButton(bf, "Close", lambda: self._close_popup("obs", w), primary=True,
@@ -12947,12 +12966,12 @@ class App:
         # ---- Connection card
         card, body = _ui_card(cards_parent, "Connection", {"fill": "x", "padx": 18, "pady": (0, 10)})
         tk.Label(body, text="MPC address (IP or hostname)", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w")
+                 font=(UI_FONT, 9)).pack(anchor="w")
         host_var = tk.StringVar(value=cfg.get("host", self.conn.host))
         ent = _ui_entry(body, host_var, width=36)
         ent.pack(fill=tk.X, pady=(6, 4), ipady=5)
         tk.Label(body, text="Applied on the next start (the current connection stays open).",
-                 bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w")
+                 bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- Audio card
         card, body = _ui_card(cards_parent, "Audio", {"fill": "x", "padx": 18, "pady": (0, 10)})
@@ -12982,9 +13001,9 @@ class App:
             omx = tk.OptionMenu(parent, var, *labels, command=command)
             omx.configure(bg=FIELD_BG, fg=FG, activebackground=CARD_EDGE, activeforeground=FG,
                           relief=tk.FLAT, bd=0, highlightthickness=1, highlightbackground=CARD_EDGE,
-                          font=("Segoe UI", 9), anchor="w", padx=6, pady=4)
+                          font=(UI_FONT, 9), anchor="w", padx=6, pady=4)
             omx["menu"].configure(bg=FIELD_BG, fg=FG, activebackground=ACCENT, activeforeground="#000000",
-                                  font=("Segoe UI", 9))
+                                  font=(UI_FONT, 9))
             return omx
 
         src_labels = ["Auto (direct tap if available)", "MPC outputs (direct tap, SSH)",
@@ -12994,6 +13013,9 @@ class App:
         if getattr(self, "rs_audio", None) is not None:
             src_labels.append("Remote Screen audio (screen sharing)")
             src_vals[src_labels[-1]] = "rscreen"
+        if IS_LINUX:
+            src_labels = src_labels[4:] or ["Start with --screen akai to hear the MPC"]
+            src_vals.setdefault(src_labels[0], "auto")
         cur_src = getattr(self, "audio_source_pref", "auto") or "auto"
         cur_src_label = next((l for l in src_labels if src_vals[l] == cur_src), src_labels[0])
         src_var = tk.StringVar(value=cur_src_label)
@@ -13008,13 +13030,14 @@ class App:
             audio_status_var.set(self._audio_status_text())
 
         tk.Label(body, text="MPC audio source", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(10, 0))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(10, 0))
         _audio_option(body, src_var, src_labels, src_selected).pack(fill=tk.X, pady=(6, 4))
+        windows_only_from = len(body.winfo_children())      # USB, virtual ASIO and engine tap options
         tk.Label(body, text="USB audio reads the MPC USB Audio capture device (Out 1/2; with the 32-channel USB "
                             "audio add-in also Out 3/4..31/32 from its second endpoint), no Wi-Fi audio. "
                             "Direct tap and Link Audio use SSH or the LAN; Auto picks the direct tap when available.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
         feed_ui = {}
         usb_pub_var = tk.BooleanVar(value=bool(cfg.get("usb_capture_publish", False)))
@@ -13033,7 +13056,7 @@ class App:
         tk.Label(body, text="Feeds the MPC Virtual ASIO driver's ring from the USB capture; picking it replaces "
                             "the SSH/LAN engine tap (also in the MPC Virtual ASIO driver card).",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 2))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 2))
 
         pair_labels = [lbl for _v, lbl in TAP_PAIR_LABELS]
         pair_vals = {lbl: val for val, lbl in TAP_PAIR_LABELS}
@@ -13057,21 +13080,26 @@ class App:
             audio_status_var.set(self._audio_status_text())
 
         tk.Label(body, text="MPC output pair (direct engine tap)", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(8, 0))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(8, 0))
         _audio_option(body, pair_var, pair_labels, pair_selected).pack(fill=tk.X, pady=(6, 4))
         tk.Label(body, text="Direct tap reads all 32 engine output channels Out 1/2..31/32 from the "
                             "MPC-side mvc_audiotap.so (loaded by the add-in loader). Mixer (all outputs) "
                             "mixes the sixteen stereo pairs with the faders, balance, mute/solo in the "
                             "Mixer window (toolbar); choosing one pair plays it raw.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
+        if IS_LINUX:
+            for child in body.winfo_children()[windows_only_from:]:
+                child.pack_forget()
         tk.Label(body, text="Output device", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(10, 0))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(10, 0))
         default_label = linux_audio.DEFAULT_LABEL if IS_LINUX else "Windows default output"
         sinks = linux_audio.list_sinks() if IS_LINUX else []
         devices = list_waveout_devices()
         asio_devices = [name for name, _clsid in list_asio_devices() if name != VIRTUAL_ASIO_NAME]
+        if IS_LINUX:
+            devices, asio_devices = [], []
         device_labels = [default_label]
         label_to_device = {default_label: ""}
         for name, description in sinks:
@@ -13123,20 +13151,21 @@ class App:
         om = tk.OptionMenu(body, device_var, *device_labels, command=device_selected)
         om.configure(bg=FIELD_BG, fg=FG, activebackground=CARD_EDGE, activeforeground=FG,
                      relief=tk.FLAT, bd=0, highlightthickness=1, highlightbackground=CARD_EDGE,
-                     font=("Segoe UI", 9), anchor="w", padx=6, pady=4)
+                     font=(UI_FONT, 9), anchor="w", padx=6, pady=4)
         om["menu"].configure(bg=FIELD_BG, fg=FG, activebackground=ACCENT, activeforeground="#000000",
-                             font=("Segoe UI", 9))
+                             font=(UI_FONT, 9))
         om.pack(fill=tk.X, pady=(6, 4))
         tk.Label(body, textvariable=audio_status_var, bg=CARD_BG, fg=DIM,
-                 justify=tk.LEFT, wraplength=560, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 2))
-        tk.Label(body, text="Windows waveOut or installed ASIO driver on this PC. Default follows the Windows "
+                 justify=tk.LEFT, wraplength=560, font=(UI_FONT, 8)).pack(anchor="w", pady=(4, 2))
+        tk.Label(body, text="An output of this computer (PulseAudio / PipeWire)." if IS_LINUX else
+                             "Windows waveOut or installed ASIO driver on this PC. Default follows the Windows "
                             "default output; a disconnected waveOut device falls back to it; ASIO errors are shown "
                             "above. The source is chosen under MPC audio source (USB audio, SSH direct tap, "
                             "Link Audio on the LAN or Remote Screen audio).",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
         tk.Label(body, text="Audio delay to match video (ms)", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(8, 0))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(8, 0))
         delay_row = tk.Frame(body, bg=CARD_BG)
         delay_row.pack(anchor="w", pady=(4, 2))
         audio_delay_var = tk.StringVar(value=str(getattr(self, "audio_delay_ms", 0)))
@@ -13185,16 +13214,18 @@ class App:
         auto_btn = RoundButton(delay_row, "Auto", auto_delay_click, bg=CARD_BG, height=28)
         auto_btn.pack(side=tk.LEFT, padx=(8, 0))
         tk.Label(body, textvariable=auto_delay_note_var, bg=CARD_BG, fg=DIM, justify=tk.LEFT,
-                 wraplength=560, font=("Segoe UI", 8)).pack(anchor="w")
+                 wraplength=560, font=(UI_FONT, 8)).pack(anchor="w")
         tk.Label(body, text="0 = off (up to %d ms). Delays desktop audio and recordings so they line up with the "
                             "video; trails follow the delayed sound. Auto measures the live screen stream and the "
                             "desktop audio output and fills in the difference (saved at once); manual values apply "
                             "when you press Save." % AUDIO_DELAY_MAX_MS,
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- Virtual ASIO driver (DAWs can record all 16 output pairs while the app is connected)
         card, body = _ui_card(cards_parent, "MPC Virtual ASIO driver", {"fill": "x", "padx": 18, "pady": (0, 10)})
+        if IS_LINUX:
+            card.pack_forget()
 
         def asio_status_text():
             inst = virtual_asio_installed()
@@ -13214,14 +13245,14 @@ class App:
             self.set_status("MPC Virtual ASIO: %s" % msg)
 
         tk.Label(body, textvariable=asio_var, bg=CARD_BG, fg=FG, anchor="w", justify=tk.LEFT,
-                 wraplength=560, font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 4))
+                 wraplength=560, font=(UI_FONT, 9)).pack(anchor="w", pady=(0, 4))
         RoundButton(body, "Register ASIO driver", asio_register, bg=CARD_BG, width=170,
                     height=28).pack(anchor="w")
         tk.Label(body, text="Registers %LOCALAPPDATA%\\MPC Virtual Controller\\mpc_virtual_asio.dll; "
                             "asks for administrator rights once for the machine-wide ASIO entry. "
                             "Keep this app running with the MPC connected while the DAW records.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(2, 0))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(2, 0))
         cur_feed = getattr(self, "asio_feed", None)
         if cur_feed not in ASIO_FEED_LABELS:
             cur_feed = "usb" if bool(cfg.get("usb_capture_publish", False)) else (
@@ -13238,21 +13269,23 @@ class App:
             audio_status_var.set(self._audio_status_text())
 
         tk.Label(body, text="MPC Virtual ASIO feed", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(anchor="w", pady=(10, 0))
+                 font=(UI_FONT, 9)).pack(anchor="w", pady=(10, 0))
         _audio_option(body, feed_var, list(ASIO_FEED_LABELS.values()), feed_selected).pack(fill=tk.X, pady=(6, 4))
         tk.Label(body, text="Where the shared ring (Local\\MPCVC-Tap) gets the audio: the SSH/LAN engine tap "
                             "(all 32 output pairs; needs the Wi-Fi/SSH add-in), USB audio capture (MPC outputs "
                             "over USB: Out 1/2, all 32 channels with the 32-channel USB audio add-in; no Wi-Fi "
                             "audio) or Off. Saved as asio_share / usb_capture_publish and applied immediately.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- MPC inputs card (computer -> MPC input 3/4, 5/6, 7/8)
         card, body = _ui_card(cards_parent, "MPC inputs  (computer \u2192 MPC)", {"fill": "x", "padx": 18, "pady": (0, 10)})
+        if IS_LINUX:
+            card.pack_forget()
         ins = getattr(self, "input_sender", None)
         if ins is None or mvc_inputs is None:
             tk.Label(body, text="Virtual MPC inputs are unavailable (needs Windows).", bg=CARD_BG, fg=DIM,
-                     font=("Segoe UI", 9)).pack(anchor="w")
+                     font=(UI_FONT, 9)).pack(anchor="w")
         else:
             def _save_in(**kw):
                 c = load_config()
@@ -13302,7 +13335,7 @@ class App:
                                 "ASIO driver (e.g. Focusrite USB ASIO), the MPC audio this app plays through ASIO is "
                                 "mixed in too, because WASAPI loopback cannot hear ASIO output.",
                      bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                     font=("Segoe UI", 8)).pack(anchor="w")
+                     font=(UI_FONT, 8)).pack(anchor="w")
 
             usb_send_var = tk.BooleanVar(value=bool(str(cfg.get("input_usb_device", "") or "").strip()))
 
@@ -13322,7 +13355,7 @@ class App:
                                 "With an older 2-channel gadget only Desktop audio is sent (to inputs 1/2). Takes "
                                 "effect immediately.",
                      bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                     font=("Segoe UI", 8)).pack(anchor="w")
+                     font=(UI_FONT, 8)).pack(anchor="w")
 
             def in_file_toggle():
                 on = bool(in_file_var.get())
@@ -13335,7 +13368,7 @@ class App:
             file_row.pack(fill=tk.X, pady=(4, 2))
             file_var = tk.StringVar(value=os.path.basename(in_file_cur) if in_file_cur else "")
             file_lbl = tk.Label(file_row, text=file_var.get() or "(no file selected)", bg=FIELD_BG, fg=FG,
-                                anchor="w", font=("Segoe UI", 9), padx=8, pady=5,
+                                anchor="w", font=(UI_FONT, 9), padx=8, pady=5,
                                 highlightthickness=1, highlightbackground=FIELD_EDGE)
 
             def in_browse():
@@ -13356,7 +13389,7 @@ class App:
             RoundButton(file_row, "Browse\u2026", in_browse, bg=CARD_BG, width=90, height=28).pack(side=tk.LEFT, padx=(6, 0))
 
             tk.Label(body, textvariable=in_level_var, bg=CARD_BG, fg=ACCENT, anchor="w",
-                     font=("Consolas", 8)).pack(anchor="w", pady=(6, 2))
+                     font=(MONO_FONT, 8)).pack(anchor="w", pady=(6, 2))
 
             rec_row = tk.Frame(body, bg=CARD_BG)
             rec_row.pack(fill=tk.X, pady=(2, 0))
@@ -13378,7 +13411,7 @@ class App:
             RoundButton(rec_row, "\u25cf Record what is sent", in_rec_toggle, accent=True, bg=CARD_BG,
                         width=180, height=28).pack(side=tk.LEFT)
             tk.Label(rec_row, text="  MPC inputs 3/4, 5/6, 7/8 (USB mode: desktop \u2192 1/2)",
-                     bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(side=tk.LEFT, padx=(8, 0))
+                     bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8), anchor="w").pack(side=tk.LEFT, padx=(8, 0))
 
         # ---- Live screen card
         card, body = _ui_card(cards_parent, "Live screen", {"fill": "x", "padx": 18, "pady": (0, 10)})
@@ -13405,13 +13438,13 @@ class App:
                             "Takes effect after restarting the app (you will be asked for the password if it is not "
                             "remembered).",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
         screen_fps_var = tk.StringVar(value=str(int(getattr(self, "screen_fps", 0) or 0)))
         if using_rs:
             tk.Label(body, text="Currently using Remote Screen. The Fast screen and Screen fps cap options apply to "
                                 "the add-in screen stream only.",
                      bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                     font=("Segoe UI", 8)).pack(anchor="w", pady=(6, 0))
+                     font=(UI_FONT, 8)).pack(anchor="w", pady=(6, 0))
         else:
             screen_fast_var = tk.BooleanVar(value=bool(getattr(self, "screen_fast", False)))
 
@@ -13423,26 +13456,26 @@ class App:
             tk.Label(body, text="Streams half-resolution frames (640x400, default 30 fps) instead of full 1280x800 "
                                 "(8 fps), cutting MPC PNG time and network traffic. Takes effect immediately.",
                      bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                     font=("Segoe UI", 8)).pack(anchor="w")
+                     font=(UI_FONT, 8)).pack(anchor="w")
             fps_row = tk.Frame(body, bg=CARD_BG)
             fps_row.pack(anchor="w", pady=(8, 2))
             tk.Label(fps_row, text="Screen fps cap", bg=CARD_BG, fg=FG,
-                     font=("Segoe UI", 9)).pack(side=tk.LEFT)
+                     font=(UI_FONT, 9)).pack(side=tk.LEFT)
             fps_entry = _ui_entry(fps_row, screen_fps_var, width=5)
             fps_entry.pack(side=tk.LEFT, padx=(8, 0), ipady=2)
             tk.Label(fps_row, text="0 = default (30 fast / 8 full), 1-60", bg=CARD_BG, fg=MUTED,
-                     font=("Segoe UI", 8)).pack(side=tk.LEFT, padx=(8, 0))
+                     font=(UI_FONT, 8)).pack(side=tk.LEFT, padx=(8, 0))
             tk.Label(body, text="Caps the fps asked from the add-in /stream; lower values cut MPC CPU load "
                                 "(12 works well). Applied when you press Save; Fast screen still picks the resolution.",
                      bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                     font=("Segoe UI", 8)).pack(anchor="w")
+                     font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- Q-Link panel card
         card, body = _ui_card(cards_parent, "Q-Link panel", {"fill": "x", "padx": 18, "pady": (0, 10)})
         tk.Label(body, text="Always show the Q-Link names and values on the virtual screen, even when the "
                             "Q-Link panel is closed on the MPC.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 4))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 4))
         qlink_mode_var = tk.StringVar(value=getattr(self, "qlink_panel", "off"))
 
         def qlink_mode_changed():
@@ -13460,7 +13493,7 @@ class App:
             tk.Radiobutton(body, text=QLINK_PANEL_MODES[key], variable=qlink_mode_var, value=key,
                            command=qlink_mode_changed, bg=CARD_BG, fg=FG, selectcolor="#333333",
                            activebackground=BG, activeforeground=FG,
-                           font=("Segoe UI", 9)).pack(anchor="w")
+                           font=(UI_FONT, 9)).pack(anchor="w")
         xfader_var = tk.BooleanVar(value=bool(getattr(self, "xfader_panel", False)))
 
         def xfader_changed():
@@ -13479,14 +13512,14 @@ class App:
                             "screen too. Both move the Project Crossfader through the Q-Link helper "
                             "(needs the helper installed and loaded).",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 2))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 2))
         RoundButton(body, "Install Q-Link helper on MPC", self.install_qlink_helper,
                     bg=CARD_BG, height=28).pack(anchor="w", pady=(6, 2))
         tk.Label(body, text="Installs a small read-only controller script (mvcQlinks.lua) into the MPC's Devices "
                             "folder. Requires Preferences > Enhancements > Unverified Controller Scripts; toggle "
                             "that enhancement off/on or restart the MPC once after installing.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- Panel buttons & Favorites card
         card, body = _ui_card(cards_parent, "Panel buttons & Favorites", {"fill": "x", "padx": 18, "pady": (0, 10)})
@@ -13494,7 +13527,7 @@ class App:
                             "Show those as clickable buttons so you can run Shift + button with one click, "
                             "without holding SHIFT first.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 4))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 4))
         shift_btn_var = tk.BooleanVar(value=bool(getattr(self, "shift_buttons", True)))
 
         def shift_btn_changed():
@@ -13528,7 +13561,7 @@ class App:
                             "right-click to remove it, right-click a Shift button to add/remove it, or open Edit "
                             "Favorites to add buttons/Shift functions, add the recommended set, and manage presets.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=560,
-                 font=("Segoe UI", 8)).pack(anchor="w")
+                 font=(UI_FONT, 8)).pack(anchor="w")
 
         # ---- Panel skin card
         card, body = _ui_card(cards_parent, "Panel skin", {"fill": "x", "padx": 18, "pady": (0, 10)})
@@ -13560,7 +13593,7 @@ class App:
             cv.create_oval(3, 3, 21, 21, fill=swatches.get(key, "#444"),
                            outline="#888888", width=1)
             lbl = tk.Label(cell, text=SKINS[key]["name"], bg=CARD_BG, fg=BTN_FG,
-                           font=("Segoe UI", 9), anchor="w", cursor="hand2")
+                           font=(UI_FONT, 9), anchor="w", cursor="hand2")
             lbl.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
 
             def pick(k=key):
@@ -13574,12 +13607,12 @@ class App:
             skin_cards[key] = (cell, cv, lbl)
         paint_skin_cards()
         tk.Label(body, text="Skins apply immediately and are saved to config.json.",
-                 bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
+                 bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w", pady=(4, 0))
 
         # ---- Click trail card
         card, body = _ui_card(cards_parent, "Click trail", {"fill": "x", "padx": 18, "pady": (0, 10)})
         tk.Label(body, text="Shown in the app and in the OBS controller view.",
-                 bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 4))
+                 bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 4))
         trail_var = tk.BooleanVar(value=self.trail_enabled)
         trail_screen_var = tk.BooleanVar(value=self.trail_screen)
         trail_controls_var = tk.BooleanVar(value=self.trail_controls)
@@ -13611,7 +13644,7 @@ class App:
         RoundCheck(body, "Align trails with audio output", trail_sync_var,
                    trail_sync_changed, bg=CARD_BG).pack(anchor="w", pady=(0, 1))
         tk.Label(body, text="Delays each mark by the current audio buffering so it lands with the sound (turn off for instant marks).",
-                 bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(0, 4))
+                 bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w", pady=(0, 4))
         tk.Frame(body, bg=CARD_EDGE, height=1).pack(fill=tk.X, pady=(2, 5))
 
         swatch_labels = {}
@@ -13667,7 +13700,7 @@ class App:
             sw.bind("<ButtonPress-1>", lambda e, k=key, t=label: pick_trail_color(k, t))
             swatch_labels[key] = sw
         tk.Label(body, text="Colours save to config.json. Hardware trail reads physical controls via the USB monitor.",
-                 bg=CARD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(5, 5))
+                 bg=CARD_BG, fg=MUTED, font=(UI_FONT, 8)).pack(anchor="w", pady=(5, 5))
         pal_row = tk.Frame(body, bg=CARD_BG)
         pal_row.pack(anchor="w")
         RoundButton(pal_row, "Colorblind palette", lambda: apply_palette(COLORBLIND_TRAIL_COLORS),
@@ -13765,13 +13798,13 @@ class App:
         tk.Label(body, text="Capture records notes and controllers from the MPC control surface. To test Q-Links:\n"
                             "1) click Start capture   2) keep hands off ~4 s   3) turn each Q-Link knob slowly, e.g. 10 clicks\n"
                             "clockwise then 10 back   4) touch each Q-Link knob lightly   5) wait for the capture to finish.",
-                 bg=CARD_BG, fg=DIM, justify=tk.LEFT, font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 8))
+                 bg=CARD_BG, fg=DIM, justify=tk.LEFT, font=(UI_FONT, 9)).pack(anchor="w", pady=(0, 8))
         row = tk.Frame(body, bg=CARD_BG)
         row.pack(fill=tk.X)
         tk.Label(row, text="Duration (s)", bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=(0, 6))
+                 font=(UI_FONT, 9)).pack(side=tk.LEFT, padx=(0, 6))
         self._diag_dur_var = tk.StringVar(value="15")
-        dur = _ui_entry(row, self._diag_dur_var, width=4, font=("Segoe UI", 10))
+        dur = _ui_entry(row, self._diag_dur_var, width=4, font=(UI_FONT, 10))
         dur.pack(side=tk.LEFT, ipady=4, padx=(0, 12))
         self._diag_capture_btn = RoundButton(row, "Start capture", self.start_capture, primary=True,
                                              bg=CARD_BG, width=140, height=32)
@@ -13785,7 +13818,7 @@ class App:
         text_wrap = tk.Frame(body, bg=CARD_BG)
         text_wrap.pack(fill=tk.BOTH, expand=True)
         self._diag_text = tk.Text(text_wrap, bg=FIELD_BG, fg="#d8d8d8", insertbackground=FG,
-                                  relief=tk.FLAT, wrap=tk.WORD, font=("Consolas", 9), height=12,
+                                  relief=tk.FLAT, wrap=tk.WORD, font=(MONO_FONT, 9), height=12,
                                   highlightthickness=1, highlightbackground=CARD_EDGE, bd=0,
                                   padx=10, pady=8)
         vs = DarkScrollbar(text_wrap, command=self._diag_text.yview, width=14, bg=FIELD_BG)
@@ -14007,6 +14040,9 @@ class App:
 
     # ------------------------------------------------- recording
     def _grab_window(self):
+        if IS_LINUX:
+            frame = self._last_frame_pil
+            return frame.copy() if frame is not None else None
         with self._obs_capture_lock:
             if not self._top_hwnd:
                 h = self.root.winfo_id()
@@ -14033,7 +14069,7 @@ class App:
             return True, ""
         if recorder is None:
             return False, "Recording needs the bundled recorder module."
-        if os.name != "nt":
+        if os.name != "nt" and not IS_LINUX:
             return False, "Recording captures the window and needs Windows."
         out_dir = self._record_dir()
         rec = recorder.Recorder(self._grab_window, self.audio, name="MPC", out_dir=out_dir,
@@ -14097,18 +14133,18 @@ class App:
         dot.pack(side=tk.LEFT, padx=(0, 6))
         status_var = tk.StringVar(master=self.root, value="Idle")
         tk.Label(srow, textvariable=status_var, bg=CARD_BG, fg=FG,
-                 font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
+                 font=(UI_FONT, 10, "bold")).pack(side=tk.LEFT)
         path_var = tk.StringVar(master=self.root, value="")
         path_lbl = tk.Label(body, textvariable=path_var, bg=CARD_BG, fg=DIM, anchor="w",
-                            justify=tk.LEFT, wraplength=820, font=("Segoe UI", 8))
+                            justify=tk.LEFT, wraplength=820, font=(UI_FONT, 8))
         path_lbl.pack(fill=tk.X, pady=(0, 8))
 
         frow = tk.Frame(body, bg=CARD_BG)
         frow.pack(fill=tk.X, pady=(0, 8))
-        tk.Label(frow, text="Folder", bg=CARD_BG, fg=DIM, font=("Segoe UI", 8)).pack(side=tk.LEFT, padx=(0, 8))
+        tk.Label(frow, text="Folder", bg=CARD_BG, fg=DIM, font=(UI_FONT, 8)).pack(side=tk.LEFT, padx=(0, 8))
         folder_var = tk.StringVar(master=self.root, value=folder_holder["dir"])
         tk.Label(frow, textvariable=folder_var, bg=FIELD_BG, fg=FG, anchor="w",
-                 font=("Segoe UI", 9), padx=8, pady=4, highlightthickness=1,
+                 font=(UI_FONT, 9), padx=8, pady=4, highlightthickness=1,
                  highlightbackground=FIELD_EDGE).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         def change_folder():
@@ -14212,23 +14248,24 @@ class App:
 
         tk.Label(body, text="Audio comes from the active MPC audio source (linkaudio-recorder / Remote Screen). "
                             "A/V delay uses Settings > Audio > Audio delay to match video (ms). The recording "
-                            "captures the whole window, including this panel. Closing the panel or the app while "
+                            "captures " + ("the MPC screen" if IS_LINUX else
+                            "the whole window, including this panel") + ". Closing the panel or the app while "
                             "recording finishes and saves the file.",
                  bg=CARD_BG, fg=MUTED, justify=tk.LEFT, wraplength=820,
-                 font=("Segoe UI", 8)).pack(anchor="w", pady=(10, 0))
+                 font=(UI_FONT, 8)).pack(anchor="w", pady=(10, 0))
         note = tk.Frame(w, bg=BG)
         note.pack(fill=tk.X, padx=18, pady=(0, 14))
         tk.Label(note, text="Output folder and file name: MPC YYYY-MM-DD HH.MM.SS.mp4", bg=BG, fg=MUTED,
-                 font=("Segoe UI", 8)).pack(side=tk.LEFT)
+                 font=(UI_FONT, 8)).pack(side=tk.LEFT)
 
     def toggle_record(self):
         if self.recorder is None:
-            if os.name != "nt":
+            if os.name != "nt" and not IS_LINUX:
                 self.set_status("Recording captures the window and needs Windows", error=True)
                 return
             name = "MPC"
             rec = recorder.Recorder(self._grab_window, self.audio, name=name,
-                                    delay_ms=getattr(self, "audio_delay_ms", 0))
+                                    out_dir=self._record_dir(), delay_ms=getattr(self, "audio_delay_ms", 0))
             try:
                 rec.start()
             except Exception as e:
@@ -14237,7 +14274,8 @@ class App:
             self.recorder = rec
             if self.record_btn is not None:
                 self.record_btn.set_text("Stop")
-            self.set_status("Recording the window %s to %s" % (
+            self.set_status("Recording the %s %s to %s" % (
+                "MPC screen" if IS_LINUX else "window",
                 "with audio" if self.audio is not None else "without audio", rec.path))
         else:
             rec, self.recorder = self.recorder, None
@@ -14363,11 +14401,11 @@ def connect_mpc(root, conn):
             return None
         win, head, content, state = _standalone_card(root, APP_NAME)
         tk.Label(content, text="LOADING ADD-INS", bg=BG, fg=ACCENT,
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(14, 0))
+                 font=(UI_FONT, 8, "bold")).pack(anchor="w", padx=18, pady=(14, 0))
         tk.Label(content, text="Connecting to the MPC...", bg=BG, fg=FG,
-                 font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=18, pady=(2, 0))
+                 font=(UI_FONT, 12, "bold")).pack(anchor="w", padx=18, pady=(2, 0))
         tk.Label(content, text="The MPC app is restarting; this can take up to a minute.",
-                 bg=BG, fg=DIM, font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(4, 14))
+                 bg=BG, fg=DIM, font=(UI_FONT, 9)).pack(anchor="w", padx=18, pady=(4, 14))
         _standalone_show(win, root)
         try:
             win.update_idletasks()

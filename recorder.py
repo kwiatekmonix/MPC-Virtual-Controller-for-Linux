@@ -7,6 +7,7 @@ records): Link Audio or the MPC's Remote Screen. It is written to a WAV and muxe
 recording stops. stop() can run on a worker thread; finish() does that and reports back.
 """
 import datetime
+import linux_ui
 import os
 import queue
 import shutil
@@ -37,7 +38,10 @@ def find_ffmpeg():
 
 
 def videos_dir():
-    d = os.path.join(os.path.expanduser("~"), "Videos", "MPC Virtual Controller")
+    base = os.path.join(os.path.expanduser("~"), "Videos")
+    if sys.platform.startswith("linux"):
+        base = linux_ui.user_dir("VIDEOS", "Videos")
+    d = os.path.join(base, "MPC Virtual Controller")
     os.makedirs(d, exist_ok=True)
     return d
 
