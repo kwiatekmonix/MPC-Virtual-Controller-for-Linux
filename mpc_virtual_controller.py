@@ -22,6 +22,7 @@ import hashlib
 import http.server
 import io
 import json
+import linux_leds
 import math
 import ipaddress
 import array
@@ -140,10 +141,12 @@ SSH_OPTS = [
     "-o", "LogLevel=ERROR",
 ]
 
+IS_LINUX = sys.platform.startswith("linux")   # native window frame and /leds instead of usbmon
+
 SSH_PROBE_OPTS = [
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=no",
-    "-o", "UserKnownHostsFile=NUL",
+    "-o", "UserKnownHostsFile=" + os.devnull,
     "-o", "ConnectTimeout=3",
     "-o", "LogLevel=ERROR",
 ]
@@ -401,7 +404,10 @@ def _work_area(root=None):
 def _main_window_geometry(root, wide=False):
     """Client size and position centred in the work area, leaving room for the frame/title bar."""
     wl, wt, ww, wh = _work_area(root)
-    if wide:
+    if IS_LINUX:                            # twice the Windows size, so it is usable on a 4K screen
+        w = min(3800 if wide else 2240, max(760, ww - 80))
+        h = min(1840 if wide else 2080, max(680, wh - 150))
+    elif wide:
         w, h = min(1900, max(760, ww - 40)), min(920, max(640, wh - 90))
     else:
         w, h = min(1120, max(760, ww - 40)), min(1040, max(680, wh - 70))
@@ -640,7 +646,8 @@ def _standalone_card(root, title, on_close=None):
     except Exception:
         pass
     try:
-        win.overrideredirect(True)
+        if not IS_LINUX:                    # X11: a frameless window gets no keyboard focus
+            win.overrideredirect(True)
     except Exception:
         pass
     win.configure(bg=BG)
@@ -744,6 +751,16 @@ def _standalone_show(win, root):
         pass
 
 
+def _grab(win):
+    """Make a startup dialog modal; on X11 it has to be visible first."""
+    try:
+        if IS_LINUX:
+            win.wait_visibility()
+        win.grab_set()
+    except Exception:
+        pass
+
+
 def standalone_message(root, title, message, error=False, confirm=False, yes="Yes", no="No"):
     """Frameless Yes/No or OK dialog for startup/connection paths (before the App exists)."""
     win, head, content, state = _standalone_card(root, title)
@@ -762,8 +779,8 @@ def standalone_message(root, title, message, error=False, confirm=False, yes="Ye
         RoundButton(foot, "OK", lambda: state["close"](True), primary=True, bg=BG,
                     width=96, height=32).pack(side=tk.RIGHT)
     _standalone_show(win, root)
+    _grab(win)
     try:
-        win.grab_set()
         win.focus_set()
     except Exception:
         pass
@@ -795,8 +812,8 @@ def standalone_ask_string(root, title, prompt, show=None):
                 height=32).pack(side=tk.RIGHT, padx=(0, 8))
     ent.bind("<Return>", lambda e: ok())
     _standalone_show(win, root)
+    _grab(win)
     try:
-        win.grab_set()
         win.after(60, ent.focus_set)
     except Exception:
         pass
@@ -976,10 +993,7 @@ def ask_host(root, current=""):
     ent.bind("<Return>", ok)
     win.bind("<Escape>", cancel)
     _standalone_show(win, root)
-    try:
-        win.grab_set()
-    except Exception:
-        pass
+    _grab(win)
     ent.focus_set()
     win.after(120, poll)
     win.after(250, start_scan)
@@ -5567,7 +5581,8 @@ class App:
             pass
         root.configure(bg=BG)
         try:
-            root.overrideredirect(True)     # frameless: in-app title bar and window buttons
+            if not IS_LINUX:
+                root.overrideredirect(True) # frameless: in-app title bar and window buttons
         except Exception:
             pass
         self._fullscreen = False
@@ -5615,7 +5630,13 @@ class App:
             self.root.after(5000, self._watch_rscreen)
         else:
             threading.Thread(target=self._screen_loop, daemon=True).start()
-        if getattr(self, "model", "one") == "one":      # usbmon LED/pad mirroring is MPC One specific (Live III kernels have no usbmon)
+        if IS_LINUX and getattr(self, "model", "one") == "one":
+            colours = {}                                # last pad colours from /leds, shared by both loops
+            threading.Thread(target=linux_leds.led_loop, args=(self,), kwargs={"colours": colours},
+                             daemon=True).start()
+            threading.Thread(target=linux_leds.input_loop, args=(self, colours), daemon=True).start()
+            threading.Thread(target=self._hardware_listen_loop, daemon=True).start()
+        elif getattr(self, "model", "one") == "one":    # usbmon LED/pad mirroring is MPC One specific (Live III kernels have no usbmon)
             threading.Thread(target=self._led_monitor_loop, daemon=True).start()
             threading.Thread(target=self._hardware_listen_loop, daemon=True).start()
         else:                                           # Live III / Force: the addin's /leds and /input
@@ -6390,15 +6411,16 @@ class App:
         self._win_close_btn = TitleBarButton(self.tb_main, "close", self.on_close)
         self._win_max_btn = TitleBarButton(self.tb_main, "maximize", self.toggle_maximize)
         self._win_min_btn = TitleBarButton(self.tb_main, "minimize", self.minimize_window)
-        self._win_close_btn.pack(side=tk.RIGHT, padx=(0, 3), pady=3)
-        self._win_max_btn.pack(side=tk.RIGHT, padx=1, pady=3)
-        self._win_min_btn.pack(side=tk.RIGHT, padx=1, pady=3)
+        if not IS_LINUX:
+            self._win_close_btn.pack(side=tk.RIGHT, padx=(0, 3), pady=3)
+            self._win_max_btn.pack(side=tk.RIGHT, padx=1, pady=3)
+            self._win_min_btn.pack(side=tk.RIGHT, padx=1, pady=3)
         self.link_label = tk.Label(self.tb_main, text="\u25cf", bg=TOOLBAR_BG, fg=GREEN, font=("Segoe UI", 12))
         self.link_label.pack(side=tk.RIGHT, padx=(8, 10))
         self.tb_hint = tk.Label(self.tb_main, text="right-click holds \u00b7 F11 fullscreen",
                                 bg=TOOLBAR_BG, fg=DIM, font=("Segoe UI", 8))
         self.tb_hint.pack(side=tk.RIGHT, padx=10)
-        for _wdg in (self.toolbar, self.tb_main, self.tb_title, self.tb_hint):
+        for _wdg in () if IS_LINUX else (self.toolbar, self.tb_main, self.tb_title, self.tb_hint):
             try:
                 _wdg.bind("<ButtonPress-1>", self._window_drag_start, add="+")
                 _wdg.bind("<B1-Motion>", self._window_drag_move, add="+")
@@ -10433,6 +10455,8 @@ class App:
 
     def _build_window_grips(self):
         """Thin resize grips along the edges/corners of the frameless window."""
+        if IS_LINUX:
+            return
         try:
             r = self.root
             specs = [
@@ -10462,6 +10486,11 @@ class App:
 
     # --------------------------------------------------------- fullscreen
     def toggle_fullscreen(self):
+        if IS_LINUX:
+            self._fullscreen = not self._fullscreen
+            self.root.attributes("-fullscreen", self._fullscreen)
+            self.set_status("Fullscreen - press F11 or Esc to exit" if self._fullscreen else "Fullscreen off")
+            return "break"
         if self._fullscreen:
             self._fullscreen = False
             try:
@@ -14369,7 +14398,8 @@ def main(argv=None):
     root = tk.Tk()
     root.withdraw()
     try:
-        root.overrideredirect(True)         # custom in-app title bar instead of the OS one
+        if not IS_LINUX:
+            root.overrideredirect(True)     # custom in-app title bar instead of the OS one
     except Exception:
         pass
     if not host:
