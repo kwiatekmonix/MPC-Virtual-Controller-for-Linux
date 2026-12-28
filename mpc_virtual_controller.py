@@ -9374,6 +9374,12 @@ class App:
 
     def _obs_controller_jpeg(self):
         """Capture the whole app window (panel + live screen + any trail) as JPEG for OBS."""
+        if IS_LINUX:
+            with self._obs_capture_lock:
+                if getattr(self, "_obs_grabber", None) is None:
+                    self._obs_grabber = linux_ui.WindowGrabber()
+                return self._obs_grabber.jpeg(self.root.winfo_id(),
+                                              (self.root.winfo_width(), self.root.winfo_height()))
         if not HAVE_PIL or os.name != "nt":
             return None
         with self._obs_capture_lock:
@@ -12719,7 +12725,9 @@ class App:
                     "The clean 1280 x 800 screen stream, with no panel or trail overlay.")
 
         card, body = _ui_card(w, "Sound", {"fill": "x", "padx": 18, "pady": (0, 10)})
-        tk.Label(body, text="With MPC LINK AUDIO running on hakai, tick Control audio via OBS in the Browser source.\n"
+        tk.Label(body, text="The browser source is silent on Linux: in OBS add Desktop Audio (or an audio "
+                     "output capture) to record the MPC sound the app plays." if IS_LINUX else
+                     "With MPC LINK AUDIO running on hakai, tick Control audio via OBS in the Browser source.\n"
                             "On first use allow linkaudio-rx through Windows Firewall. Without a Link Audio sender the page is silent.",
                  bg=CARD_BG, fg=DIM, justify=tk.LEFT, font=(UI_FONT, 9)).pack(anchor="w")
         bf = tk.Frame(w, bg=BG)

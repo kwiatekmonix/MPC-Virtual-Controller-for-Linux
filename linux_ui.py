@@ -2,6 +2,8 @@
 import os
 import subprocess
 import sys
+import threading
+import time
 
 UI_FONT = "Ubuntu Sans"         # Tk falls back to its default family when a font is missing
 MONO_FONT = "DejaVu Sans Mono"
@@ -35,6 +37,61 @@ def set_icon(root, png):
         root.iconphoto(True, root._mvc_icon)
     except Exception:
         pass
+
+
+class WindowGrabber:
+    """JPEGs of a window's own contents (also when covered), for the OBS full-panel view.
+
+    ffmpeg runs as a separate process, so an X error cannot take the app down. It is restarted when the
+    window changes size and stops by itself once nobody has asked for a picture for IDLE_S seconds.
+    """
+    FPS = 8
+    IDLE_S = 3.0
+
+    def __init__(self):
+        self.proc = None
+        self.key = None
+        self.frame = None
+        self.asked = 0.0
+
+    def jpeg(self, window_id, size):
+        self.asked = time.monotonic()
+        key = (int(window_id), tuple(size))
+        if key != self.key or self.proc is None or self.proc.poll() is not None:
+            self.close()
+            self._start(key)
+        return self.frame
+
+    def _start(self, key):
+        try:
+            self.proc = subprocess.Popen(
+                ["ffmpeg", "-loglevel", "quiet", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(self.FPS),
+                 "-window_id", str(key[0]), "-i", os.environ.get("DISPLAY", ":0"),
+                 "-q:v", "4", "-flush_packets", "1", "-f", "mpjpeg", "-"], stdout=subprocess.PIPE)
+        except OSError:
+            return
+        self.key = key
+        threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+
+    def _read(self, proc):
+        length = 0
+        for line in iter(proc.stdout.readline, b""):
+            if line.lower().startswith(b"content-length:"):
+                length = int(line.split(b":", 1)[1])
+            elif line == b"\r\n" and length:
+                data = proc.stdout.read(length)
+                length = 0
+                if proc is self.proc and data[:2] == b"\xff\xd8":
+                    self.frame = data
+            if time.monotonic() - self.asked > self.IDLE_S:
+                break
+        proc.kill()
+        proc.wait()
+
+    def close(self):
+        proc, self.proc, self.frame, self.key = self.proc, None, None, None
+        if proc is not None:
+            proc.kill()
 
 
 DESKTOP_ENTRY = """[Desktop Entry]

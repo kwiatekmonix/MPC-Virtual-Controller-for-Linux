@@ -4,9 +4,9 @@
 
 This repository is an unofficial Linux port of [leirrhea/mpc-virtual-controller](https://github.com/leirrhea/mpc-virtual-controller). It is not affiliated with or endorsed by Akai Professional / inMusic. It has been tested on **one setup only**: a first-generation MPC Live with the MPC One+ panel, on Ubuntu (Wayland). The rest of this README describes the original Windows app.
 
-**Works:** the MPC screen and touch, hardware buttons, Q-Links, pads with their lights, MPC audio on the computer, recording the MPC screen to MP4.
+**Works:** the MPC screen and touch, hardware buttons, Q-Links, pads with their lights, MPC audio on the computer, recording the MPC screen to MP4, the two OBS views (full panel and screen only; **not tested in OBS itself**, only the stream was checked).
 
-**Windows only:** sending computer audio to the MPC inputs, ASIO, USB audio, the SSH engine tap, and the full-panel OBS view.
+**Windows only:** sending computer audio to the MPC inputs, ASIO, USB audio and the SSH engine tap.
 
 ### On the MPC
 
